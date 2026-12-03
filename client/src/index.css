@@ -206,7 +206,9 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(57,119,232,.35);
 .skill-picker-button { display: inline-flex; align-items: center; gap: 9px; padding: 10px 12px; color: #3d649d; background: #f2f6fd; border: 1px solid #e1eafa; border-radius: 8px; font-size: 12px; font-weight: 700; }
 .skill-picker-menu { position: absolute; right: 0; top: calc(100% + 8px); width: min(370px,85vw); max-height: 430px; overflow-y: auto; z-index: 25; padding: 9px; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 18px 45px rgba(22,43,75,.16); }
 .picker-group { padding: 8px 0 4px; border-top: 1px solid #edf0f5; }
-.picker-group-title { display: block; padding: 5px 8px; color: #8292aa; font-size: 9px; font-weight: 800; letter-spacing: .8px; text-transform: uppercase; }
+.picker-group-title-button { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 8px; color: #8292aa; background: transparent; border: 0; text-align: left; font-size: 9px; font-weight: 800; letter-spacing: .8px; text-transform: uppercase; }
+.picker-group-title-button:hover, .picker-group-title-active { color: var(--blue); }
+.picker-group-title-button span { color: #9aa6b7; font-size: 10px; font-weight: 600; letter-spacing: 0; text-transform: none; }
 .picker-option { width: 100%; display: flex; justify-content: space-between; gap: 9px; padding: 8px; color: #596d88; background: transparent; border: 0; border-radius: 6px; text-align: left; font-size: 12px; }
 .picker-option:hover, .picker-option-active { color: #285fca; background: #edf4ff; }
 .picker-option span { color: #9aa6b7; font-size: 10px; }
