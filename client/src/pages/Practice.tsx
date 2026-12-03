@@ -25,6 +25,7 @@ type Item = {
   choices: { letter: string; text: string; why: string }[];
   note: string;
   explanationSteps: string[];
+  difficulty: "easy" | "medium" | "hard";
 };
 
 type Saved = {
@@ -80,6 +81,7 @@ export default function Practice() {
   const [saved, setSaved] = useState<Saved>(empty);
   const [ready, setReady] = useState(false);
   const [filter, setFilter] = useState(getInitialFilter);
+  const [difficultyFilter, setDifficultyFilter] = useState<"all" | "easy" | "medium" | "hard">("all");
   const [idx, setIdx] = useState(0);
   const [answer, setAnswer] = useState<string | null>(null);
   const [showSkillMenu, setShowSkillMenu] = useState(false);
@@ -97,17 +99,50 @@ export default function Practice() {
 
 
   useEffect(() => {
+    const revealTargets = Array.from(document.querySelectorAll<HTMLElement>("[data-reveal]"));
+    if (!revealTargets.length) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) {
+      revealTargets.forEach((element) => element.classList.add("is-revealed"));
+      return;
+    }
+    revealTargets.forEach((element, index) => {
+      element.classList.add("scroll-reveal");
+      element.style.setProperty("--reveal-delay", Math.min(index % 4, 3) * 55 + "ms");
+    });
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-revealed");
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0, rootMargin: "0px 0px -24px 0px" });
+    revealTargets.forEach((element) => observer.observe(element));
+    return () => observer.disconnect();
+  }, [answer, filter, difficultyFilter]);
+
+  useEffect(() => {
     if (!celebration) return;
     const timeoutId = window.setTimeout(() => setCelebration(null), 4600);
     return () => window.clearTimeout(timeoutId);
   }, [celebration]);
 
   const items = useMemo(() => {
-    if (filter === "All skills") return bank;
-    const selectedDomain = satDomains.find((domain) => domain.id === filter);
-    if (selectedDomain) return bank.filter((question) => (selectedDomain.skills as readonly string[]).includes(question.skill));
-    return bank.filter((question) => question.skill === filter);
-  }, [filter]);
+    let matching: Item[];
+    if (filter === "All skills") {
+      matching = bank;
+    } else {
+      const domain = satDomains.find((entry) => entry.id === filter);
+      matching = domain
+        ? bank.filter((question) => (domain.skills as readonly string[]).includes(question.skill))
+        : bank.filter((question) => question.skill === filter);
+    }
+
+    if (satDomains.some((domain) => domain.id === filter) && difficultyFilter !== "all") {
+      matching = matching.filter((question) => question.difficulty === difficultyFilter);
+    }
+    return matching;
+  }, [filter, difficultyFilter]);
   const currentIndex = items.length ? idx % items.length : 0;
   const item = items[currentIndex];
   const accuracy = saved.seen.length ? Math.round((100 * saved.correct) / saved.seen.length) : null;
@@ -135,6 +170,7 @@ export default function Practice() {
 
   function changeFilter(category: string) {
     setFilter(category);
+    setDifficultyFilter("all");
     setIdx(0);
     setAnswer(null);
     setShowSkillMenu(false);
@@ -161,6 +197,7 @@ export default function Practice() {
 
   const selectedDomain = satDomains.find((domain) => domain.id === filter)
     ?? satDomains.find((domain) => (domain.skills as readonly string[]).includes(filter));
+  const selectedDomainFilter = satDomains.find((domain) => domain.id === filter);
 
   return (
     <div className="site-shell practice-site-shell">
@@ -192,7 +229,7 @@ export default function Practice() {
       </header>
 
       <main className="practice-page">
-        <div className="practice-page-heading">
+        <div data-reveal className="practice-page-heading">
           <div>
             <a className="back-dashboard" href="/"><ArrowLeft size={15} /> Back to dashboard</a>
             <div className="eyebrow practice-eyebrow"><span className="eyebrow-dot" /> FOCUSED PRACTICE</div>
@@ -207,7 +244,7 @@ export default function Practice() {
           </div>
         </div>
 
-        <div className="practice-filter-bar">
+        <div data-reveal className="practice-filter-bar">
           <div className="filter-bar-copy">
             <Target size={18} />
             <div><strong>{selectedDomain ? selectedDomain.name : "All SAT Reading & Writing skills"}</strong><span>{filter === "All skills" ? "Browse the full question bank" : satDomains.some((domain) => domain.id === filter) ? "All skills in this domain" : "Practicing: " + filter}</span></div>
@@ -234,7 +271,40 @@ export default function Practice() {
           </div>
         </div>
 
-        <div className="practice-question-progress">
+        {selectedDomainFilter && (
+          <section data-reveal className="domain-difficulty-filter" aria-label="Filter domain questions by difficulty">
+            <div className="domain-difficulty-copy">
+              <strong>Choose your difficulty</strong>
+              <span>Filter questions within {selectedDomainFilter.shortName}</span>
+            </div>
+            <div className="domain-difficulty-options" role="group" aria-label="Question difficulty">
+              {(["all", "easy", "medium", "hard"] as const).map((level) => {
+                const count = bank.filter((question) =>
+                  (selectedDomainFilter.skills as readonly string[]).includes(question.skill)
+                  && (level === "all" || question.difficulty === level)
+                ).length;
+                const label = level === "all" ? "All levels" : level[0].toUpperCase() + level.slice(1);
+                return (
+                  <button
+                    key={level}
+                    type="button"
+                    className={"domain-difficulty-button" + (difficultyFilter === level ? " is-active" : "")}
+                    aria-pressed={difficultyFilter === level}
+                    onClick={() => {
+                      setDifficultyFilter(level);
+                      setIdx(0);
+                      setAnswer(null);
+                    }}
+                  >
+                    {label}<span>{count}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        <div data-reveal className="practice-question-progress">
           <div className="question-progress-labels">
             <span>QUESTION {currentIndex + 1} <span className="progress-muted">OF {items.length}</span></span>
             <span>{questionProgress}% through this selection</span>
@@ -243,7 +313,7 @@ export default function Practice() {
         </div>
 
         {item && (
-          <div className="question-layout">
+          <div data-reveal className="question-layout">
             <article className="passage-card">
               <div className="panel-overline"><span>01</span> READ THE PASSAGE</div>
               <div className="passage-text">{item.passage}</div>
@@ -253,7 +323,10 @@ export default function Practice() {
             <article className="question-card">
               <div className="question-meta">
                 <span className="category-tag">{item.skill}</span>
-                <span className="question-number">QUESTION {item.id}</span>
+                <div className="practice-question-tags">
+                  <span className={"difficulty-tag difficulty-" + item.difficulty}>{item.difficulty.toUpperCase()}</span>
+                  <span className="question-number">QUESTION {item.id}</span>
+                </div>
               </div>
               <h2>{item.prompt}</h2>
               <div className="choices" role="radiogroup" aria-label="Answer choices">
@@ -298,7 +371,7 @@ export default function Practice() {
         )}
 
         {answer && item && (
-          <section className="explanation-panel" aria-live="polite">
+          <section data-reveal className="explanation-panel" aria-live="polite">
             <div className="explanation-header">
               <div className="explanation-title">
                 <span className="explanation-icon"><Sparkles size={18} /></span>
@@ -337,7 +410,7 @@ export default function Practice() {
           </section>
         )}
 
-        <div className="practice-footer-actions">
+        <div data-reveal className="practice-footer-actions">
           <a href="/" className="quiet-dashboard-link"><ArrowLeft size={15} /> Return to dashboard</a>
           <button type="button" className="reset-button" onClick={reset}><RotateCcw size={15} /> Reset saved progress</button>
         </div>

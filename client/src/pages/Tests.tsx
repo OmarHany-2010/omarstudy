@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeft,
   ArrowRight,
   BarChart3,
   BookOpenText,
-  CheckCircle2,
   ChevronRight,
   Clock3,
   Flag,
@@ -22,6 +21,56 @@ import { satReadingTests, type SATReadingTest, type TestQuestion } from "@/data/
 type Phase = "catalog" | "instructions" | "module" | "results";
 type ModuleNumber = 1 | 2;
 type ModuleTwoRoute = "standard" | "advanced";
+type HighlightColor = "red" | "green" | "blue" | "pink";
+type PassageHighlight = { start: number; end: number; color: HighlightColor };
+type PendingSelection = { start: number; end: number; text: string };
+function renderHighlightedText(text: string, highlights: PassageHighlight[]) {
+  const segments: ReactNode[] = [];
+  let cursor = 0;
+  const ordered = [...highlights].sort((a, b) => a.start - b.start);
+  ordered.forEach((highlight, index) => {
+    const start = Math.max(cursor, Math.min(text.length, highlight.start));
+    const end = Math.max(start, Math.min(text.length, highlight.end));
+    if (start > cursor) segments.push(text.slice(cursor, start));
+    if (end > start) {
+      segments.push(<mark className={"test-student-highlight highlight-" + highlight.color} key={index}>{text.slice(start, end)}</mark>);
+    }
+    cursor = end;
+  });
+  if (cursor < text.length) segments.push(text.slice(cursor));
+  return segments;
+}
+
+function renderReviewHighlight(question: TestQuestion) {
+  const text = question.passage;
+  const target = question.reviewHighlight;
+  const start = target ? text.indexOf(target) : -1;
+  if (start < 0) return text;
+  const end = start + target.length;
+  return (
+    <>
+      {text.slice(0, start)}
+      <mark className="test-review-evidence-highlight">{text.slice(start, end)}</mark>
+      {text.slice(end)}
+    </>
+  );
+}
+
+function skillAdvice(skill: string) {
+  const advice: Record<string, string> = {
+    "Central ideas and details": "Summarize the whole passage in one sentence. Choose the option that captures its central point, not one small detail.",
+    "Inferences": "Make the smallest conclusion supported by the text. Avoid adding motives, causes, or universal claims.",
+    "Command of evidence": "Break the claim into its key relationship, then choose evidence that directly measures that relationship.",
+    "Words in context": "Predict a plain-language meaning from the sentence before comparing the answer choices.",
+    "Text structure and purpose": "Describe what the sentence does in the passage: introduce, support, contrast, qualify, or conclude.",
+    "Cross-text connections": "Identify each author position, then decide whether the second text agrees, qualifies, or challenges the first.",
+    "Rhetorical synthesis": "Use only the notes needed to meet the student stated goal. Do not add unsupported information.",
+    "Transitions": "Name the logical relationship between the two ideas before choosing a transition.",
+    "Boundaries": "Find the subject and verb in each clause. Use correct punctuation to separate independent clauses.",
+    "Form, structure, and sense": "Identify the true subject, ignore interrupting phrases, and check that the verb agrees and completes the sentence.",
+  };
+  return advice[skill] ?? "Review the explanation steps and practise this skill in the focused practice room.";
+}
 
 type HistoryItem = {
   testId: number;
@@ -76,6 +125,10 @@ export default function Tests() {
   const [questionIndex, setQuestionIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [flagged, setFlagged] = useState<number[]>([]);
+  const [eliminatedChoices, setEliminatedChoices] = useState<Record<number, string[]>>({});
+  const [userHighlights, setUserHighlights] = useState<Record<number, PassageHighlight[]>>({});
+  const [pendingSelection, setPendingSelection] = useState<PendingSelection | null>(null);
+  const passageTextRef = useRef<HTMLDivElement>(null);
   const [moduleRemaining, setModuleRemaining] = useState(MODULE_SECONDS);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [questionTimes, setQuestionTimes] = useState<Record<number, number>>({});
@@ -94,10 +147,52 @@ export default function Tests() {
   const answeredCount = currentQuestions.filter((question) => answers[question.id]).length;
   const remainingInModule = currentQuestions.length - answeredCount;
   const currentQuestionSeconds = currentQuestion ? questionTimes[currentQuestion.id] ?? 0 : 0;
+  const activeStudentHighlights = currentQuestion ? userHighlights[currentQuestion.id] ?? [] : [];
   const isLowTime = moduleRemaining <= 300;
   const averageQuestionSeconds = attempt
     ? Math.round(attempt.elapsedSeconds / Math.max(1, attempt.questions.length))
     : 0;
+  const skillPerformance = attempt
+    ? [...new Set(attempt.questions.map((question) => question.skill))]
+        .map((skill) => {
+          const questions = attempt.questions.filter((question) => question.skill === skill);
+          const correct = questions.filter((question) => attempt.answers[question.id] === question.correct).length;
+          return {
+            skill,
+            correct,
+            total: questions.length,
+            accuracy: Math.round((correct / Math.max(1, questions.length)) * 100),
+          };
+        })
+        .sort((a, b) => a.accuracy - b.accuracy || a.skill.localeCompare(b.skill))
+    : [];
+  const weakestSkills = skillPerformance.slice(0, 3);
+  const strongestSkill = skillPerformance.length ? skillPerformance[skillPerformance.length - 1] : null;
+
+  useEffect(() => {
+    const revealTargets = Array.from(document.querySelectorAll<HTMLElement>("[data-reveal]"));
+    if (!revealTargets.length) return;
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReducedMotion || !("IntersectionObserver" in window)) {
+      revealTargets.forEach((element) => element.classList.add("is-revealed"));
+      return;
+    }
+
+    revealTargets.forEach((element, index) => {
+      element.classList.add("scroll-reveal");
+      element.style.setProperty("--reveal-delay", Math.min(index % 5, 4) * 65 + "ms");
+    });
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-revealed");
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0, rootMargin: "0px 0px -24px 0px" });
+    revealTargets.forEach((element) => observer.observe(element));
+    return () => observer.disconnect();
+  }, [phase, attempt?.test.id]);
 
   useEffect(() => {
     if (phase !== "module") return;
@@ -126,6 +221,9 @@ export default function Tests() {
     setQuestionIndex(0);
     setAnswers({});
     setFlagged([]);
+    setEliminatedChoices({});
+    setUserHighlights({});
+    setPendingSelection(null);
     setModuleRemaining(MODULE_SECONDS);
     setElapsedSeconds(0);
     setQuestionTimes({});
@@ -208,9 +306,63 @@ export default function Tests() {
     if (window.confirm(message)) finishCurrentModule();
   }
 
+  function capturePassageSelection() {
+    const root = passageTextRef.current;
+    const selection = window.getSelection();
+    if (!root || !selection || selection.rangeCount === 0) {
+      setPendingSelection(null);
+      return;
+    }
+    const range = selection.getRangeAt(0);
+    if (!root.contains(range.commonAncestorContainer)) {
+      setPendingSelection(null);
+      return;
+    }
+    const selectedText = range.toString();
+    if (!selectedText.trim()) {
+      setPendingSelection(null);
+      return;
+    }
+    const before = document.createRange();
+    before.selectNodeContents(root);
+    before.setEnd(range.startContainer, range.startOffset);
+    const start = before.toString().length;
+    setPendingSelection({ start, end: start + selectedText.length, text: selectedText });
+  }
+
+  function addPassageHighlight(color: HighlightColor) {
+    if (!currentQuestion || !pendingSelection) return;
+    const { start, end } = pendingSelection;
+    setUserHighlights((previous) => ({
+      ...previous,
+      [currentQuestion.id]: [
+        ...(previous[currentQuestion.id] ?? []).filter(
+          (item) => item.end <= start || item.start >= end,
+        ),
+        { start, end, color },
+      ].sort((a, b) => a.start - b.start),
+    }));
+    setPendingSelection(null);
+    window.getSelection()?.removeAllRanges();
+  }
+
+  function clearPassageHighlights() {
+    if (!currentQuestion) return;
+    setUserHighlights((previous) => {
+      const next = { ...previous };
+      delete next[currentQuestion.id];
+      return next;
+    });
+    setPendingSelection(null);
+    window.getSelection()?.removeAllRanges();
+  }
+
   function selectAnswer(letter: string) {
     if (!currentQuestion) return;
     setAnswers((previous) => ({ ...previous, [currentQuestion.id]: letter }));
+    // Clear a student's personal marks when they commit an answer. Our guided
+    // evidence highlights are shown later, in the answer review after the test.
+    clearPassageHighlights();
   }
 
   function toggleFlag() {
@@ -220,6 +372,17 @@ export default function Tests() {
         ? previous.filter((id) => id !== currentQuestion.id)
         : [...previous, currentQuestion.id],
     );
+  }
+
+  function toggleEliminatedChoice(letter: string) {
+    if (!currentQuestion || answers[currentQuestion.id] === letter) return;
+    setEliminatedChoices((previous) => {
+      const existing = previous[currentQuestion.id] ?? [];
+      const updated = existing.includes(letter)
+        ? existing.filter((choice) => choice !== letter)
+        : [...existing, letter];
+      return { ...previous, [currentQuestion.id]: updated };
+    });
   }
 
   function exitTest() {
@@ -262,18 +425,18 @@ export default function Tests() {
             <p>Take a complete SAT Reading &amp; Writing practice test with two timed modules, question navigation, and a score report.</p>
           </div>
 
-          <section className="test-format-strip" aria-label="Practice test format">
+          <section data-reveal className="test-format-strip" aria-label="Practice test format">
             <div><BookOpenText size={18} /><strong>54 questions</strong><span>27 in each module</span></div>
             <div><Clock3 size={18} /><strong>64 minutes</strong><span>32 minutes per module</span></div>
             <div><Timer size={18} /><strong>Live timers</strong><span>Whole test and each question</span></div>
             <div><BarChart3 size={18} /><strong>Score estimate</strong><span>200–800 Reading &amp; Writing</span></div>
           </section>
 
-          <div className="tests-section-title">
+          <div data-reveal className="tests-section-title">
             <div><span className="section-label">CHOOSE YOUR TEST</span><h2>Start a full practice test.</h2></div>
             <span className="tests-count-label">5 ORIGINAL TESTS</span>
           </div>
-          <section className="test-catalog-grid">
+          <section data-reveal className="test-catalog-grid">
             {satReadingTests.map((test, index) => {
               const previous = history.filter((item) => item.testId === test.id).sort((a, b) => b.scoreEstimate - a.scoreEstimate)[0];
               return (
@@ -298,7 +461,7 @@ export default function Tests() {
             })}
           </section>
 
-          <aside className="test-honesty-note">
+          <aside data-reveal className="test-honesty-note">
             <ShieldCheck size={19} />
             <p><strong>Original practice material.</strong> These are SAT-style questions created for this site, not copied Bluebook questions. The second module uses a simplified practice difficulty route, and the 200–800 score is an estimate—not an official College Board score.</p>
           </aside>
@@ -312,7 +475,7 @@ export default function Tests() {
           <h1>{selectedTest.title}</h1>
           <p className="test-instructions-lead">A focused, full-length Reading &amp; Writing simulation.</p>
 
-          <section className="test-instructions-grid">
+          <section data-reveal className="test-instructions-grid">
             <div className="test-instructions-main">
               <div className="test-instructions-summary">
                 <div><strong>27</strong><span>questions in Module 1</span></div>
@@ -362,11 +525,40 @@ export default function Tests() {
             <div className="test-module-progress-track"><span style={{ width: ((questionIndex + 1) / 27) * 100 + "%" }} /></div>
           </div>
 
-          <section className="test-question-layout">
+          <section data-reveal className="test-question-layout">
             <article className="test-passage-card">
               <div className="test-panel-label"><span>PASSAGE</span><span>{currentQuestion.domainName}</span></div>
-              <div className="test-passage-text">{currentQuestion.passage}</div>
-              <div className="test-passage-foot"><BookOpenText size={14} /> Read the passage carefully before answering.</div>
+              <div className="test-highlighter-toolbar" aria-label="Passage highlighter">
+                <span>SELECT TEXT, THEN HIGHLIGHT</span>
+                <div className="test-highlighter-colors">
+                  {(["red", "green", "blue", "pink"] as HighlightColor[]).map((color) => (
+                    <button
+                      key={color}
+                      type="button"
+                      className={"test-highlight-color-button highlight-swatch-" + color}
+                      disabled={!pendingSelection}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => addPassageHighlight(color)}
+                      aria-label={"Highlight selected text " + color}
+                      title={"Highlight " + color}
+                    />
+                  ))}
+                  <button type="button" className="test-highlight-clear-button" onMouseDown={(event) => event.preventDefault()} onClick={clearPassageHighlights} disabled={activeStudentHighlights.length === 0}>Clear</button>
+                </div>
+              </div>
+              <div
+                className="test-passage-text test-selectable-passage"
+                ref={passageTextRef}
+                onMouseUp={capturePassageSelection}
+                onTouchEnd={capturePassageSelection}
+                onKeyUp={capturePassageSelection}
+              >
+                {renderHighlightedText(currentQuestion.passage, activeStudentHighlights)}
+              </div>
+              <div className="test-highlight-selection-status" aria-live="polite">
+                {pendingSelection ? "Selected: “" + pendingSelection.text + "”" : activeStudentHighlights.length ? activeStudentHighlights.length + " highlight(s) saved for this question" : "Select a word, phrase, or sentence to highlight it"}
+              </div>
+              <div className="test-passage-foot"><BookOpenText size={14} /> Your highlights clear when you choose an answer. Guided evidence appears in the review.</div>
             </article>
 
             <article className="test-question-card">
@@ -378,19 +570,38 @@ export default function Tests() {
               </div>
               <h2>{currentQuestion.prompt}</h2>
               <div className="test-answer-choices" role="radiogroup" aria-label="Answer choices">
-                {currentQuestion.choices.map((choice) => (
-                  <button
-                    key={choice.letter}
-                    type="button"
-                    role="radio"
-                    aria-checked={answers[currentQuestion.id] === choice.letter}
-                    className={"test-answer-choice" + (answers[currentQuestion.id] === choice.letter ? " test-answer-selected" : "")}
-                    onClick={() => selectAnswer(choice.letter)}
-                  >
-                    <span className="test-answer-letter">{choice.letter}</span><span>{choice.text}</span>
-                    {answers[currentQuestion.id] === choice.letter && <CheckCircle2 size={17} />}
-                  </button>
-                ))}
+                {currentQuestion.choices.map((choice) => {
+                  const isSelected = answers[currentQuestion.id] === choice.letter;
+                  const isEliminated = (eliminatedChoices[currentQuestion.id] ?? []).includes(choice.letter);
+                  return (
+                    <div className={"test-answer-choice-row" + (isEliminated ? " is-eliminated" : "")} key={choice.letter}>
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={isSelected}
+                        disabled={isEliminated}
+                        className={"test-answer-choice" + (isSelected ? " test-answer-selected" : "") + (isEliminated ? " test-answer-eliminated" : "")}
+                        onClick={() => selectAnswer(choice.letter)}
+                      >
+                        <span className="test-answer-letter">{choice.letter}</span>
+                        <span>{choice.text}</span>
+                        {isSelected && <span className="test-answer-selected-indicator">Selected</span>}
+                      </button>
+                      <button
+                        type="button"
+                        className={"test-eliminate-choice-button" + (isEliminated ? " is-eliminated" : "")}
+                        onClick={() => toggleEliminatedChoice(choice.letter)}
+                        disabled={isSelected}
+                        aria-pressed={isEliminated}
+                        aria-label={(isEliminated ? "Restore " : "Eliminate ") + "choice " + choice.letter}
+                        title={isEliminated ? "Restore choice" : "Eliminate choice"}
+                      >
+                        <X size={14} />
+                        <span>{isEliminated ? "Restore" : "Eliminate"}</span>
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
               <div className="test-question-bottom">
                 <span>{answers[currentQuestion.id] ? "Answer saved" : "No answer selected"}</span>
@@ -406,7 +617,7 @@ export default function Tests() {
             </article>
           </section>
 
-          <section className="test-question-navigator">
+          <section data-reveal className="test-question-navigator">
             <div className="test-navigator-heading"><strong>Question navigator</strong><span>{answeredCount}/27 answered · {flagged.filter((id) => currentQuestions.some((question) => question.id === id)).length} marked</span></div>
             <div className="test-question-grid">
               {currentQuestions.map((question, index) => (
@@ -445,7 +656,7 @@ export default function Tests() {
           <div className="eyebrow practice-eyebrow"><span className="eyebrow-dot" /> TEST COMPLETE</div>
           <div className="test-results-heading"><div><h1>You finished {attempt.test.title}.</h1><p>Here is your Reading &amp; Writing performance report.</p></div><span className="test-results-trophy"><Trophy size={29} /></span></div>
 
-          <section className="test-score-overview">
+          <section data-reveal className="test-score-overview">
             <div className="test-score-main">
               <span className="section-label">ESTIMATED READING &amp; WRITING SCORE</span>
               <strong>{attempt.scoreEstimate}<small> / 800</small></strong>
@@ -462,7 +673,7 @@ export default function Tests() {
             </div>
           </section>
 
-          <section className="test-domain-results">
+          <section data-reveal className="test-domain-results">
             <div className="tests-section-title"><div><span className="section-label">SKILL BREAKDOWN</span><h2>Where you stand.</h2></div></div>
             <div className="test-domain-result-grid">
               {satDomains.map((domain) => {
@@ -479,7 +690,41 @@ export default function Tests() {
             </div>
           </section>
 
-          <section className="test-answer-review">
+          <section data-reveal className="test-skill-analytics">
+            <div className="tests-section-title">
+              <div><span className="section-label">PERSONAL PERFORMANCE ANALYTICS</span><h2>Your strengths and weak points.</h2></div>
+              <span className="tests-count-label">10 SAT SKILLS</span>
+            </div>
+            <div className="test-insights-cards">
+              <article className="test-insight-card test-insight-weak">
+                <span className="test-insight-overline">MOST ROOM TO IMPROVE</span>
+                <strong>{weakestSkills[0]?.skill ?? "Not available"}</strong>
+                <span>{weakestSkills[0]?.correct ?? 0} of {weakestSkills[0]?.total ?? 0} correct · {weakestSkills[0]?.accuracy ?? 0}%</span>
+                <p>{weakestSkills[0] ? skillAdvice(weakestSkills[0].skill) : "Complete the test to receive skill-specific feedback."}</p>
+              </article>
+              <article className="test-insight-card test-insight-strong">
+                <span className="test-insight-overline">STRONGEST SKILL</span>
+                <strong>{strongestSkill?.skill ?? "Not available"}</strong>
+                <span>{strongestSkill?.correct ?? 0} of {strongestSkill?.total ?? 0} correct · {strongestSkill?.accuracy ?? 0}%</span>
+                <p>Keep this skill sharp while you focus your next study session on the areas with the most room to improve.</p>
+              </article>
+            </div>
+            <div className="test-skill-performance-list">
+              {skillPerformance.map((item, index) => (
+                <article className={"test-skill-performance-row" + (index < 3 ? " is-weak" : index === skillPerformance.length - 1 ? " is-strong" : "")} key={item.skill}>
+                  <div className="test-skill-performance-heading">
+                    <strong>{item.skill}</strong>
+                    <span>{item.correct}/{item.total} correct · {item.accuracy}%</span>
+                  </div>
+                  <div className="test-domain-result-track"><span style={{ width: item.accuracy + "%" }} /></div>
+                  {index < 3 && <p>Study focus: {skillAdvice(item.skill)}</p>}
+                </article>
+              ))}
+            </div>
+            <p className="test-analytics-footnote">Skill accuracy is based on the questions assigned to each skill in this test. Use it as a study guide, not as a permanent measure of ability.</p>
+          </section>
+
+          <section data-reveal className="test-answer-review">
             <div className="tests-section-title"><div><span className="section-label">QUESTION-BY-QUESTION REVIEW</span><h2>Learn from every answer.</h2></div><span className="tests-count-label">54 QUESTIONS</span></div>
             <div className="test-review-list">
               {attempt.questions.map((question, index) => {
@@ -496,13 +741,48 @@ export default function Tests() {
                       <ChevronRight size={17} />
                     </summary>
                     <div className="test-review-content">
-                      <p className="test-review-passage">{question.passage}</p>
-                      <h3>{question.prompt}</h3>
-                      <p><strong>Your answer:</strong> {selected ? selected + ". " + (selectedChoice?.text ?? "") : "Not answered"}</p>
-                      <p><strong>Correct answer:</strong> {question.correct + ". " + (correctChoice?.text ?? "")}</p>
-                      <div className="test-review-explanation">
-                        {question.explanationSteps.map((step, stepIndex) => <p key={stepIndex}>{step}</p>)}
+                      <div className="test-review-reading-grid">
+                        <div className="test-review-passage-card">
+                          <div className="test-review-evidence-label"><span>{question.reviewHighlightLabel}</span><small>GUIDED HIGHLIGHT</small></div>
+                          <p className="test-review-passage">{renderReviewHighlight(question)}</p>
+                        </div>
+                        <div className="test-main-idea-card">
+                          <span className="section-label">WHAT THE TEXT IS ABOUT</span>
+                          <strong>{question.passageTopic}</strong>
+                          <p>{question.passageSummary}</p>
+                        </div>
                       </div>
+                      <h3>{question.prompt}</h3>
+                      <div className="test-review-answer-summary">
+                        <p><strong>Your answer:</strong> {selected ? selected + ". " + (selectedChoice?.text ?? "") : "Not answered"}</p>
+                        <p><strong>Correct answer:</strong> {question.correct + ". " + (correctChoice?.text ?? "")}</p>
+                      </div>
+                      <div className="test-review-explanation">
+                        <div className="test-review-explanation-heading"><strong>Step-by-step solution</strong><span>HOW TO THINK IT THROUGH</span></div>
+                        <ol className="test-review-steps">
+                          {question.explanationSteps.map((step, stepIndex) => <li key={stepIndex}><span>{String(stepIndex + 1).padStart(2, "0")}</span><p>{step}</p></li>)}
+                        </ol>
+                      </div>
+                      <div className="test-review-strategy"><strong>Strategy to remember</strong><p>{question.note}</p></div>
+                      <section className="test-choice-explanations">
+                        <div className="test-choice-explanations-heading"><strong>Why each answer choice works or does not work</strong><span>ALL FOUR OPTIONS</span></div>
+                        {question.choices.map((choice) => (
+                          <article
+                            className={"test-choice-explanation" + (choice.letter === question.correct ? " is-correct" : "") + (choice.letter === selected ? " is-selected" : "")}
+                            key={choice.letter}
+                          >
+                            <div className="test-choice-explanation-top">
+                              <span className="test-choice-explanation-letter">{choice.letter}</span>
+                              <strong>{choice.text}</strong>
+                              <div className="test-choice-explanation-tags">
+                                {choice.letter === question.correct && <span className="test-correct-tag">Correct</span>}
+                                {choice.letter === selected && <span className="test-selected-tag">Your choice</span>}
+                              </div>
+                            </div>
+                            <p>{choice.why}</p>
+                          </article>
+                        ))}
+                      </section>
                     </div>
                   </details>
                 );

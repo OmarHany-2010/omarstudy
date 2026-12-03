@@ -1,5 +1,5 @@
 export type Choice = { letter: string; text: string; why: string };
-export type Item = { id: number; skill: string; passage: string; prompt: string; correct: string; choices: Choice[]; note: string; explanationSteps: string[] };
+export type Item = { id: number; skill: string; passage: string; prompt: string; correct: string; choices: Choice[]; note: string; explanationSteps: string[]; difficulty: "easy" | "medium" | "hard"; passageTopic: string; passageSummary: string; reviewHighlight: string; reviewHighlightLabel: string };
 
 type Scenario = { topic: string; opening: string; finding: string; takeaway: string; detail: string; counter: string; word: string; meaning: string; wordSentence: string; distractors: [string,string,string] };
 const scenarios: Scenario[] = [
@@ -152,8 +152,79 @@ function makeQuestion(skill:string,s:Scenario,i:number,id:number):Item{
   }
  })();
 
+ const passageSummary = (() => {
+  switch (skill) {
+   case 'Central ideas and details':
+    return s.takeaway;
+   case 'Inferences':
+    return 'The text reports that ' + s.finding.toLowerCase() + ' The safest conclusion is: ' + s.takeaway;
+   case 'Command of evidence':
+    return 'The claim being tested is: ' + s.takeaway + ' Choose evidence that directly measures this relationship.';
+   case 'Words in context':
+    return 'The sentence is about ' + s.topic + '. The word “' + s.word + '” is used to mean ' + s.meaning + '.';
+   case 'Text structure and purpose':
+    return 'The passage introduces ' + s.topic + ', reports a finding, and uses that finding to develop this point: ' + s.takeaway;
+   case 'Cross-text connections':
+    return 'Text 1 presents this point: ' + s.takeaway + ' Text 2 qualifies it by warning against treating one observation as a universal rule.';
+   case 'Rhetorical synthesis':
+    return 'The notes report that ' + s.finding.toLowerCase() + ' The student uses this finding to support the conclusion that ' + s.takeaway.charAt(0).toLowerCase() + s.takeaway.slice(1);
+   case 'Transitions':
+    return 'The passage moves from a specific finding to a conclusion: ' + s.takeaway;
+   case 'Boundaries':
+    return 'This sentence is about ' + s.topic + ' and tests how two complete thoughts should be joined with correct punctuation.';
+   default:
+    return 'This sentence discusses research on ' + s.topic + ' and tests subject–verb agreement and a complete verb phrase.';
+  }
+ })();
+
+ const reviewHighlight = (() => {
+  switch (skill) {
+   case 'Central ideas and details':
+   case 'Text structure and purpose':
+    return s.takeaway;
+   case 'Inferences':
+   case 'Rhetorical synthesis':
+   case 'Transitions':
+    return s.finding;
+   case 'Command of evidence':
+    return '“' + s.takeaway + '”';
+   case 'Words in context':
+    return s.word;
+   case 'Cross-text connections':
+    return 'The observation is useful, but one study alone cannot establish a universal rule.';
+   case 'Boundaries':
+    return s.opening;
+   default:
+    return 'research on ' + s.topic;
+  }
+ })();
+
+ const reviewHighlightLabel = (() => {
+  switch (skill) {
+   case 'Central ideas and details':
+    return 'Main idea';
+   case 'Inferences':
+   case 'Command of evidence':
+    return 'Key evidence or claim';
+   case 'Words in context':
+    return 'Word in context';
+   case 'Text structure and purpose':
+    return 'Sentence that develops the main point';
+   case 'Cross-text connections':
+    return 'Text 2’s qualification';
+   case 'Rhetorical synthesis':
+    return 'Relevant research finding';
+   case 'Transitions':
+    return 'Finding that leads to the conclusion';
+   case 'Boundaries':
+    return 'First complete thought';
+   default:
+    return 'Subject being tested';
+  }
+ })();
+
  // Vary repeated scenario use with an index-tagged, non-substantive identifier to keep every item addressable.
- return {id,skill,passage,prompt,correct,choices:options,note,explanationSteps};
+ return {id,skill,passage,prompt,correct,choices:options,note,explanationSteps,difficulty: i < 12 ? "easy" : i < 24 ? "medium" : "hard",passageTopic:s.topic,passageSummary,reviewHighlight,reviewHighlightLabel};
 }
 const skillList=['Central ideas and details','Inferences','Command of evidence','Words in context','Text structure and purpose','Cross-text connections','Rhetorical synthesis','Transitions','Boundaries','Form, structure, and sense'];
 export const questionBank: Item[] = skillList.flatMap(skill => scenarios.map((s,i)=>makeQuestion(skill,s,i,0))).map((q,i)=>({...q,id:i+1}));
