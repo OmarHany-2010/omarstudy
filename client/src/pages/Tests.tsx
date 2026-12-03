@@ -491,8 +491,36 @@ export default function Tests() {
           <section className="test-question-layout">
             <article className="test-passage-card">
               <div className="test-panel-label"><span>PASSAGE</span><span>{currentQuestion.domainName}</span></div>
-              <div className="test-passage-text">{currentQuestion.passage}</div>
-              <div className="test-passage-foot"><BookOpenText size={14} /> Read the passage carefully before answering.</div>
+              <div className="test-highlighter-toolbar" aria-label="Passage highlighter">
+                <span>SELECT TEXT, THEN HIGHLIGHT</span>
+                <div className="test-highlighter-colors">
+                  {(["red", "green", "blue", "pink"] as HighlightColor[]).map((color) => (
+                    <button
+                      key={color}
+                      type="button"
+                      className={"test-highlight-color-button highlight-swatch-" + color}
+                      disabled={!pendingSelection}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => addPassageHighlight(color)}
+                      aria-label={"Highlight selected text " + color}
+                      title={"Highlight " + color}
+                    />
+                  ))}
+                  <button type="button" className="test-highlight-clear-button" onMouseDown={(event) => event.preventDefault()} onClick={clearPassageHighlights} disabled={activeStudentHighlights.length === 0}>Clear</button>
+                </div>
+              </div>
+              <div
+                className="test-passage-text test-selectable-passage"
+                ref={passageTextRef}
+                onMouseUp={capturePassageSelection}
+                onKeyUp={capturePassageSelection}
+              >
+                {renderHighlightedText(currentQuestion.passage, activeStudentHighlights)}
+              </div>
+              <div className="test-highlight-selection-status" aria-live="polite">
+                {pendingSelection ? "Selected: “" + pendingSelection.text + "”" : activeStudentHighlights.length ? activeStudentHighlights.length + " highlight(s) saved for this question" : "Select a word, phrase, or sentence to highlight it"}
+              </div>
+              <div className="test-passage-foot"><BookOpenText size={14} /> Your highlights clear when you choose an answer. Guided evidence appears in the review.</div>
             </article>
 
             <article className="test-question-card">
