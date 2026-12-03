@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -26,7 +26,7 @@ type HighlightColor = "red" | "green" | "blue" | "pink";
 type PassageHighlight = { start: number; end: number; color: HighlightColor };
 type PendingSelection = { start: number; end: number; text: string };
 function renderHighlightedText(text: string, highlights: PassageHighlight[]) {
-  const segments: React.ReactNode[] = [];
+  const segments: ReactNode[] = [];
   let cursor = 0;
   const ordered = [...highlights].sort((a, b) => a.start - b.start);
   ordered.forEach((highlight, index) => {
@@ -147,10 +147,27 @@ export default function Tests() {
   const answeredCount = currentQuestions.filter((question) => answers[question.id]).length;
   const remainingInModule = currentQuestions.length - answeredCount;
   const currentQuestionSeconds = currentQuestion ? questionTimes[currentQuestion.id] ?? 0 : 0;
+  const activeStudentHighlights = currentQuestion ? userHighlights[currentQuestion.id] ?? [] : [];
   const isLowTime = moduleRemaining <= 300;
   const averageQuestionSeconds = attempt
     ? Math.round(attempt.elapsedSeconds / Math.max(1, attempt.questions.length))
     : 0;
+  const skillPerformance = attempt
+    ? [...new Set(attempt.questions.map((question) => question.skill))]
+        .map((skill) => {
+          const questions = attempt.questions.filter((question) => question.skill === skill);
+          const correct = questions.filter((question) => attempt.answers[question.id] === question.correct).length;
+          return {
+            skill,
+            correct,
+            total: questions.length,
+            accuracy: Math.round((correct / Math.max(1, questions.length)) * 100),
+          };
+        })
+        .sort((a, b) => a.accuracy - b.accuracy || a.skill.localeCompare(b.skill))
+    : [];
+  const weakestSkills = skillPerformance.slice(0, 3);
+  const strongestSkill = skillPerformance.length ? skillPerformance[skillPerformance.length - 1] : null;
 
   useEffect(() => {
     if (phase !== "module") return;
@@ -263,9 +280,63 @@ export default function Tests() {
     if (window.confirm(message)) finishCurrentModule();
   }
 
+  function capturePassageSelection() {
+    const root = passageTextRef.current;
+    const selection = window.getSelection();
+    if (!root || !selection || selection.rangeCount === 0) {
+      setPendingSelection(null);
+      return;
+    }
+    const range = selection.getRangeAt(0);
+    if (!root.contains(range.commonAncestorContainer)) {
+      setPendingSelection(null);
+      return;
+    }
+    const selectedText = range.toString();
+    if (!selectedText.trim()) {
+      setPendingSelection(null);
+      return;
+    }
+    const before = document.createRange();
+    before.selectNodeContents(root);
+    before.setEnd(range.startContainer, range.startOffset);
+    const start = before.toString().length;
+    setPendingSelection({ start, end: start + selectedText.length, text: selectedText });
+  }
+
+  function addPassageHighlight(color: HighlightColor) {
+    if (!currentQuestion || !pendingSelection) return;
+    const { start, end } = pendingSelection;
+    setUserHighlights((previous) => ({
+      ...previous,
+      [currentQuestion.id]: [
+        ...(previous[currentQuestion.id] ?? []).filter(
+          (item) => item.end <= start || item.start >= end,
+        ),
+        { start, end, color },
+      ].sort((a, b) => a.start - b.start),
+    }));
+    setPendingSelection(null);
+    window.getSelection()?.removeAllRanges();
+  }
+
+  function clearPassageHighlights() {
+    if (!currentQuestion) return;
+    setUserHighlights((previous) => {
+      const next = { ...previous };
+      delete next[currentQuestion.id];
+      return next;
+    });
+    setPendingSelection(null);
+    window.getSelection()?.removeAllRanges();
+  }
+
   function selectAnswer(letter: string) {
     if (!currentQuestion) return;
     setAnswers((previous) => ({ ...previous, [currentQuestion.id]: letter }));
+    // Clear a student's personal marks when they commit an answer. Our guided
+    // evidence highlights are shown later, in the answer review after the test.
+    clearPassageHighlights();
   }
 
   function toggleFlag() {
