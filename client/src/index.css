@@ -999,3 +999,16 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(57,119,232,.35);
   outline-offset: 2px;
 }
 .practice-stopwatch { gap: 6px; }
+
+
+.practice-attempt-number {
+  color: #8192a8;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: .45px;
+  white-space: nowrap;
+}
+.next-button:disabled {
+  opacity: .42;
+  cursor: not-allowed;
+}

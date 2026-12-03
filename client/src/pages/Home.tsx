@@ -13,7 +13,7 @@ import {
   Trophy,
   X,
 } from "lucide-react";
-import { questionBank } from "@/data/questions";
+import { buildMixedPracticeSelection, questionBank } from "@/data/questions";
 import { satDomains } from "@/data/satDomains";
 
 type Saved = {
@@ -153,13 +153,14 @@ export default function Home() {
               <h2>What would you like to work on?</h2>
               <p>Start with one of the four SAT Reading &amp; Writing domains.</p>
             </div>
-            <div className="question-bank-pill"><BookOpenText size={17} /><strong>{bank.length.toLocaleString()}</strong><span>questions available</span></div>
+            <div className="question-bank-pill"><BookOpenText size={17} /><strong>{bank.length.toLocaleString()}</strong><span>skill-specific questions</span></div>
           </div>
 
           <div data-reveal className="domain-grid">
             {satDomains.map((domain, index) => {
-              const questions = bank.filter((question) => (domain.skills as readonly string[]).includes(question.skill));
-              const attempted = bank.reduce((count, question, questionIndex) => count + ((domain.skills as readonly string[]).includes(question.skill) && saved.seen.includes(questionIndex) ? 1 : 0), 0);
+              const questions = buildMixedPracticeSelection(domain.skills);
+              const questionIndices = questions.map((question) => bank.indexOf(question));
+              const attempted = questionIndices.filter((questionIndex) => saved.seen.includes(questionIndex)).length;
               const domainProgress = questions.length ? Math.round((100 * attempted) / questions.length) : 0;
               return (
                 <article className="domain-card" key={domain.id}>

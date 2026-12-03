@@ -228,3 +228,19 @@ function makeQuestion(skill:string,s:Scenario,i:number,id:number):Item{
 }
 const skillList=['Central ideas and details','Inferences','Command of evidence','Words in context','Text structure and purpose','Cross-text connections','Rhetorical synthesis','Transitions','Boundaries','Form, structure, and sense'];
 export const questionBank: Item[] = skillList.flatMap(skill => scenarios.map((s,i)=>makeQuestion(skill,s,i,0))).map((q,i)=>({...q,id:i+1}));
+
+// Each skill has its own version of the 36 passage scenarios. Mixed practice
+// selects one skill version per scenario so the same passage is not repeated
+// in an All Skills or SAT-domain session. Individual-skill sessions still use
+// that skill's complete 36-question set.
+export function buildMixedPracticeSelection(skillNames: readonly string[]): Item[] {
+  if (!skillNames.length) return [];
+  const groups = skillNames
+    .map((skill) => questionBank.filter((question) => question.skill === skill))
+    .filter((group) => group.length > 0);
+  if (!groups.length) return [];
+  const questionCount = Math.min(...groups.map((group) => group.length));
+  return Array.from({ length: questionCount }, (_, scenarioIndex) =>
+    groups[scenarioIndex % groups.length][scenarioIndex],
+  ).filter((question): question is Item => Boolean(question));
+}
