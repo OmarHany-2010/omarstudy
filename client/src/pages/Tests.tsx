@@ -25,6 +25,53 @@ type ModuleTwoRoute = "standard" | "advanced";
 type HighlightColor = "red" | "green" | "blue" | "pink";
 type PassageHighlight = { start: number; end: number; color: HighlightColor };
 type PendingSelection = { start: number; end: number; text: string };
+function renderHighlightedText(text: string, highlights: PassageHighlight[]) {
+  const segments: React.ReactNode[] = [];
+  let cursor = 0;
+  const ordered = [...highlights].sort((a, b) => a.start - b.start);
+  ordered.forEach((highlight, index) => {
+    const start = Math.max(cursor, Math.min(text.length, highlight.start));
+    const end = Math.max(start, Math.min(text.length, highlight.end));
+    if (start > cursor) segments.push(text.slice(cursor, start));
+    if (end > start) {
+      segments.push(<mark className={"test-student-highlight highlight-" + highlight.color} key={index}>{text.slice(start, end)}</mark>);
+    }
+    cursor = end;
+  });
+  if (cursor < text.length) segments.push(text.slice(cursor));
+  return segments;
+}
+
+function renderReviewHighlight(question: TestQuestion) {
+  const text = question.passage;
+  const target = question.reviewHighlight;
+  const start = target ? text.indexOf(target) : -1;
+  if (start < 0) return text;
+  const end = start + target.length;
+  return (
+    <>
+      {text.slice(0, start)}
+      <mark className="test-review-evidence-highlight">{text.slice(start, end)}</mark>
+      {text.slice(end)}
+    </>
+  );
+}
+
+function skillAdvice(skill: string) {
+  const advice: Record<string, string> = {
+    "Central ideas and details": "Summarize the whole passage in one sentence. Choose the option that captures its central point, not one small detail.",
+    "Inferences": "Make the smallest conclusion supported by the text. Avoid adding motives, causes, or universal claims.",
+    "Command of evidence": "Break the claim into its key relationship, then choose evidence that directly measures that relationship.",
+    "Words in context": "Predict a plain-language meaning from the sentence before comparing the answer choices.",
+    "Text structure and purpose": "Describe what the sentence does in the passage: introduce, support, contrast, qualify, or conclude.",
+    "Cross-text connections": "Identify each author position, then decide whether the second text agrees, qualifies, or challenges the first.",
+    "Rhetorical synthesis": "Use only the notes needed to meet the student stated goal. Do not add unsupported information.",
+    "Transitions": "Name the logical relationship between the two ideas before choosing a transition.",
+    "Boundaries": "Find the subject and verb in each clause. Use correct punctuation to separate independent clauses.",
+    "Form, structure, and sense": "Identify the true subject, ignore interrupting phrases, and check that the verb agrees and completes the sentence.",
+  };
+  return advice[skill] ?? "Review the explanation steps and practise this skill in the focused practice room.";
+}
 
 type HistoryItem = {
   testId: number;
