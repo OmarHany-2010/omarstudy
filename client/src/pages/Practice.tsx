@@ -174,6 +174,7 @@ export default function Practice() {
 
   const selectedDomain = satDomains.find((domain) => domain.id === filter)
     ?? satDomains.find((domain) => (domain.skills as readonly string[]).includes(filter));
+  const selectedDomainFilter = satDomains.find((domain) => domain.id === filter);
 
   return (
     <div className="site-shell practice-site-shell">
@@ -247,16 +248,16 @@ export default function Practice() {
           </div>
         </div>
 
-        {selectedDomain && (
-          <section className="domain-difficulty-filter" aria-label="Filter domain questions by difficulty">
+        {selectedDomainFilter && (
+          <section data-reveal className="domain-difficulty-filter" aria-label="Filter domain questions by difficulty">
             <div className="domain-difficulty-copy">
               <strong>Choose your difficulty</strong>
-              <span>Filter questions within {selectedDomain.shortName}</span>
+              <span>Filter questions within {selectedDomainFilter.shortName}</span>
             </div>
             <div className="domain-difficulty-options" role="group" aria-label="Question difficulty">
               {(["all", "easy", "medium", "hard"] as const).map((level) => {
                 const count = bank.filter((question) =>
-                  (selectedDomain.skills as readonly string[]).includes(question.skill)
+                  (selectedDomainFilter.skills as readonly string[]).includes(question.skill)
                   && (level === "all" || question.difficulty === level)
                 ).length;
                 const label = level === "all" ? "All levels" : level[0].toUpperCase() + level.slice(1);
