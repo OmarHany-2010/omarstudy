@@ -99,6 +99,29 @@ export default function Practice() {
 
 
   useEffect(() => {
+    const revealTargets = Array.from(document.querySelectorAll<HTMLElement>("[data-reveal]"));
+    if (!revealTargets.length) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) {
+      revealTargets.forEach((element) => element.classList.add("is-revealed"));
+      return;
+    }
+    revealTargets.forEach((element, index) => {
+      element.classList.add("scroll-reveal");
+      element.style.setProperty("--reveal-delay", Math.min(index % 4, 3) * 55 + "ms");
+    });
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-revealed");
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.12, rootMargin: "0px 0px -32px 0px" });
+    revealTargets.forEach((element) => observer.observe(element));
+    return () => observer.disconnect();
+  }, [answer, filter, difficultyFilter]);
+
+  useEffect(() => {
     if (!celebration) return;
     const timeoutId = window.setTimeout(() => setCelebration(null), 4600);
     return () => window.clearTimeout(timeoutId);
@@ -206,7 +229,7 @@ export default function Practice() {
       </header>
 
       <main className="practice-page">
-        <div className="practice-page-heading">
+        <div data-reveal className="practice-page-heading">
           <div>
             <a className="back-dashboard" href="/"><ArrowLeft size={15} /> Back to dashboard</a>
             <div className="eyebrow practice-eyebrow"><span className="eyebrow-dot" /> FOCUSED PRACTICE</div>
@@ -221,7 +244,7 @@ export default function Practice() {
           </div>
         </div>
 
-        <div className="practice-filter-bar">
+        <div data-reveal className="practice-filter-bar">
           <div className="filter-bar-copy">
             <Target size={18} />
             <div><strong>{selectedDomain ? selectedDomain.name : "All SAT Reading & Writing skills"}</strong><span>{filter === "All skills" ? "Browse the full question bank" : satDomains.some((domain) => domain.id === filter) ? "All skills in this domain" : "Practicing: " + filter}</span></div>
@@ -281,7 +304,7 @@ export default function Practice() {
           </section>
         )}
 
-        <div className="practice-question-progress">
+        <div data-reveal className="practice-question-progress">
           <div className="question-progress-labels">
             <span>QUESTION {currentIndex + 1} <span className="progress-muted">OF {items.length}</span></span>
             <span>{questionProgress}% through this selection</span>
@@ -290,7 +313,7 @@ export default function Practice() {
         </div>
 
         {item && (
-          <div className="question-layout">
+          <div data-reveal className="question-layout">
             <article className="passage-card">
               <div className="panel-overline"><span>01</span> READ THE PASSAGE</div>
               <div className="passage-text">{item.passage}</div>
@@ -345,7 +368,7 @@ export default function Practice() {
         )}
 
         {answer && item && (
-          <section className="explanation-panel" aria-live="polite">
+          <section data-reveal className="explanation-panel" aria-live="polite">
             <div className="explanation-header">
               <div className="explanation-title">
                 <span className="explanation-icon"><Sparkles size={18} /></span>
@@ -384,7 +407,7 @@ export default function Practice() {
           </section>
         )}
 
-        <div className="practice-footer-actions">
+        <div data-reveal className="practice-footer-actions">
           <a href="/" className="quiet-dashboard-link"><ArrowLeft size={15} /> Return to dashboard</a>
           <button type="button" className="reset-button" onClick={reset}><RotateCcw size={15} /> Reset saved progress</button>
         </div>
