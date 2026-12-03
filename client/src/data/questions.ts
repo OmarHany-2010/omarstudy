@@ -1,5 +1,5 @@
 export type Choice = { letter: string; text: string; why: string };
-export type Item = { id: number; skill: string; passage: string; prompt: string; correct: string; choices: Choice[]; note: string };
+export type Item = { id: number; skill: string; passage: string; prompt: string; correct: string; choices: Choice[]; note: string; explanationSteps: string[] };
 
 type Scenario = { topic: string; opening: string; finding: string; takeaway: string; detail: string; counter: string; word: string; meaning: string; wordSentence: string; distractors: [string,string,string] };
 const scenarios: Scenario[] = [
@@ -64,8 +64,85 @@ function makeQuestion(skill:string,s:Scenario,i:number,id:number):Item{
   passage=`A student is revising a sentence about ${s.topic}: “The research on ${s.topic} ______, according to the researchers.”`;prompt='Which choice completes the sentence with correct Standard English grammar?';correct='D';
   options=[{letter:A,text:'were studied carefully',why:'The plural verb does not agree with the singular subject “research” in this sentence.'},{letter:B,text:'have been studied carefully',why:'The verb phrase also treats the singular subject as plural.'},{letter:C,text:'studying carefully',why:'This participle does not complete the sentence with a finite verb.'},{letter:D,text:'was described carefully',why:'The singular verb agrees with the singular subject and completes the sentence.'}];note='Locate the sentence’s subject and main verb. Ignore nearby phrases and make sure the verb form agrees and completes the sentence.';
  }
+
+ const correctChoice = options.find((choice) => choice.letter === correct);
+ const explanationSteps = (() => {
+  switch (skill) {
+   case 'Central ideas and details':
+    return [
+     'Start with the whole passage instead of choosing the first interesting fact. The opening introduces ' + s.topic + ', so it establishes the subject rather than the complete message.',
+     'Next, identify the main observation: ' + s.finding,
+     'Connect that observation to the author’s takeaway: ' + s.takeaway,
+     'The best answer is "' + (correctChoice?.text ?? '') + '" because it captures the overall point. A focuses on a detail, while the overly broad or opposing choices do not match the limits of the passage.'
+    ];
+   case 'Inferences':
+    return [
+     'Separate what the text states directly from what you can reasonably conclude. The reported evidence is: ' + s.finding,
+     'A valid inference must stay close to that evidence. It should not invent the researchers’ motives, add a new cause, or turn one observation into a universal rule.',
+     'The most careful conclusion is: ' + s.takeaway,
+     'The correct choice, "' + (correctChoice?.text ?? '') + '", makes that supported step without claiming more than the passage allows.'
+    ];
+   case 'Command of evidence':
+    return [
+     'First, identify exactly what the claim says: "' + s.takeaway + '"',
+     'Ask what evidence would directly test that claim. It should concern the same subject and show the relationship described, rather than an unrelated detail or a fact about the researchers’ procedure.',
+     'The passage reports: ' + s.finding,
+     'That finding is the strongest match because it directly addresses the claim. The other options do not measure the relevant relationship or would point away from it.'
+    ];
+   case 'Words in context':
+    return [
+     'Read the complete sentence before looking at the answer choices: "' + s.wordSentence + '"',
+     'Use the surrounding idea to predict a plain-language meaning. Here, the sentence points to the meaning "' + s.meaning + '".',
+     'Substitute that meaning for "' + s.word + '" and reread the sentence. The sentence keeps its intended logic, which is a strong check that the meaning fits.',
+     'The correct choice is "' + (correctChoice?.text ?? '') + '". The other definitions do not fit the clue or the relationship expressed in the sentence.'
+    ];
+   case 'Text structure and purpose':
+    return [
+     'Look at how the passage is organized: the first sentence introduces the subject, the second reports a finding, and the final sentence draws a conclusion.',
+     'The sentence being tested is the finding: ' + s.finding,
+     'Its job is to develop the opening by supplying the observation that makes the final takeaway understandable: ' + s.takeaway,
+     'Therefore, the best choice describes the sentence’s role in the argument—not simply the topic it mentions. The passage contains no criticism or unrelated historical detour.'
+    ];
+   case 'Cross-text connections':
+    return [
+     'Summarize Text 1 before comparing it with Text 2. Text 1 says: "' + s.takeaway + '"',
+     'Now identify the stance in Text 2: it accepts that an observation can be useful but warns that one study cannot establish a universal rule.',
+     'The relationship is qualification: Text 2 does not simply repeat or reverse Text 1; it places a limit on how widely the claim should be applied.',
+     'The correct choice, "' + (correctChoice?.text ?? '') + '", captures both parts of that relationship.'
+    ];
+   case 'Rhetorical synthesis':
+    return [
+     'Begin with the student’s stated goal: summarize the main finding and give a cautious conclusion. Every part of the answer should serve that goal.',
+     'The relevant finding in the notes is: ' + s.finding,
+     'The notes support this limited takeaway: ' + s.takeaway,
+     'The correct choice combines those two useful pieces without adding a new fact. A is only a detail, C overstates the evidence, and D is too general to fulfill the task.'
+    ];
+   case 'Transitions':
+    return [
+     'Read the words on both sides of the blank. The passage first gives this result: ' + s.finding,
+     'The sentence after the blank draws a takeaway from that result: ' + s.takeaway,
+     'That relationship is a conclusion drawn from evidence, so "As a result" is the transition that signals the logic clearly.',
+     'The other transitions signal contrast, an example, or a parallel point. None describes the relationship between these two sentences as accurately.'
+    ];
+   case 'Boundaries':
+    return [
+     'Find the subject and verb in the first clause: "' + s.opening + '" This clause expresses a complete thought.',
+     'The second clause is "The team reported a new finding." It also has its own subject and verb, so it is another independent clause.',
+     'Two independent clauses need a correct boundary. A period or semicolon can separate them; a comma by itself would create a comma splice.',
+     'The correct choice names the valid punctuation. The other choices either leave the clauses incorrectly joined or suggest punctuation that does not separate sentences.'
+    ];
+   default:
+    return [
+     'Find the main subject before choosing a verb. In this sentence, the subject is "research," which is singular.',
+     'Ignore the phrase "on ' + s.topic + '" while checking agreement. That phrase adds information but does not change the subject from singular to plural.',
+     'The sentence needs a complete verb phrase that agrees with the singular subject. "Was described carefully" does that.',
+     'The correct choice, "' + (correctChoice?.text ?? '') + '", completes the sentence and agrees with "research." The plural forms do not agree, and the participle alone cannot serve as the sentence’s main verb.'
+    ];
+  }
+ })();
+
  // Vary repeated scenario use with an index-tagged, non-substantive identifier to keep every item addressable.
- return {id,skill,passage,prompt,correct,choices:options,note};
+ return {id,skill,passage,prompt,correct,choices:options,note,explanationSteps};
 }
 const skillList=['Central ideas and details','Inferences','Command of evidence','Words in context','Text structure and purpose','Cross-text connections','Rhetorical synthesis','Transitions','Boundaries','Form, structure, and sense'];
 export const questionBank: Item[] = skillList.flatMap(skill => scenarios.map((s,i)=>makeQuestion(skill,s,i,0))).map((q,i)=>({...q,id:i+1}));
