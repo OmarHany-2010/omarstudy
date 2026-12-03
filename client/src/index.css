@@ -950,3 +950,28 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(57,119,232,.35);
   .practice-choice-row { gap: 5px; }
   .practice-eliminate-choice-button { min-width: 70px; padding: 6px 7px; font-size: 8px; }
 }
+
+
+/* A single, prominent SAT-style countdown in the full-length simulator */
+.test-timer-row {
+  display: flex;
+  flex: 0 0 190px;
+  justify-content: flex-end;
+}
+.test-timer-row .test-timer-card {
+  width: 100%;
+  min-width: 175px;
+  padding: 13px 15px;
+}
+.test-timer-row .test-timer-card strong {
+  font-size: 26px;
+}
+@media (max-width: 900px) {
+  .test-timer-row {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+  }
+  .test-timer-row .test-timer-card {
+    width: min(100%, 260px);
+  }
+}
