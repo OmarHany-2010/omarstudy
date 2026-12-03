@@ -633,6 +633,40 @@ export default function Tests() {
             </div>
           </section>
 
+          <section className="test-skill-analytics">
+            <div className="tests-section-title">
+              <div><span className="section-label">PERSONAL PERFORMANCE ANALYTICS</span><h2>Your strengths and weak points.</h2></div>
+              <span className="tests-count-label">10 SAT SKILLS</span>
+            </div>
+            <div className="test-insights-cards">
+              <article className="test-insight-card test-insight-weak">
+                <span className="test-insight-overline">MOST ROOM TO IMPROVE</span>
+                <strong>{weakestSkills[0]?.skill ?? "Not available"}</strong>
+                <span>{weakestSkills[0]?.correct ?? 0} of {weakestSkills[0]?.total ?? 0} correct · {weakestSkills[0]?.accuracy ?? 0}%</span>
+                <p>{weakestSkills[0] ? skillAdvice(weakestSkills[0].skill) : "Complete the test to receive skill-specific feedback."}</p>
+              </article>
+              <article className="test-insight-card test-insight-strong">
+                <span className="test-insight-overline">STRONGEST SKILL</span>
+                <strong>{strongestSkill?.skill ?? "Not available"}</strong>
+                <span>{strongestSkill?.correct ?? 0} of {strongestSkill?.total ?? 0} correct · {strongestSkill?.accuracy ?? 0}%</span>
+                <p>Keep this skill sharp while you focus your next study session on the areas with the most room to improve.</p>
+              </article>
+            </div>
+            <div className="test-skill-performance-list">
+              {skillPerformance.map((item, index) => (
+                <article className={"test-skill-performance-row" + (index < 3 ? " is-weak" : index === skillPerformance.length - 1 ? " is-strong" : "")} key={item.skill}>
+                  <div className="test-skill-performance-heading">
+                    <strong>{item.skill}</strong>
+                    <span>{item.correct}/{item.total} correct · {item.accuracy}%</span>
+                  </div>
+                  <div className="test-domain-result-track"><span style={{ width: item.accuracy + "%" }} /></div>
+                  {index < 3 && <p>Study focus: {skillAdvice(item.skill)}</p>}
+                </article>
+              ))}
+            </div>
+            <p className="test-analytics-footnote">Skill accuracy is based on the questions assigned to each skill in this test. Use it as a study guide, not as a permanent measure of ability.</p>
+          </section>
+
           <section className="test-answer-review">
             <div className="tests-section-title"><div><span className="section-label">QUESTION-BY-QUESTION REVIEW</span><h2>Learn from every answer.</h2></div><span className="tests-count-label">54 QUESTIONS</span></div>
             <div className="test-review-list">
