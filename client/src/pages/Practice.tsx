@@ -5,7 +5,6 @@ import {
   BarChart3,
   BookOpenText,
   Check,
-  Clock3,
   ChevronDown,
   GraduationCap,
   Home,
