@@ -189,7 +189,7 @@ export default function Tests() {
           observer.unobserve(entry.target);
         }
       });
-    }, { threshold: 0.12, rootMargin: "0px 0px -36px 0px" });
+    }, { threshold: 0, rootMargin: "0px 0px -24px 0px" });
     revealTargets.forEach((element) => observer.observe(element));
     return () => observer.disconnect();
   }, [phase, attempt?.test.id]);
