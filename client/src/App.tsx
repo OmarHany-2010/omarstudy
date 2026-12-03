@@ -12,6 +12,7 @@ function Router() {
     <Switch>
       <Route path={"/"} component={Home} />
       <Route path={"/practice"} component={Practice} />
+      <Route path={"/tests"} component={Tests} />
       <Route path={"/404"} component={NotFound} />
       <Route component={NotFound} />
     </Switch>
