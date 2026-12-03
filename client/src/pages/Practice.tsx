@@ -10,6 +10,8 @@ import {
   GraduationCap,
   Home,
   RotateCcw,
+  Pause,
+  Play,
   Sparkles,
   Target,
   Timer,
@@ -120,6 +122,7 @@ export default function Practice() {
   const [idx, setIdx] = useState(0);
   const [answer, setAnswer] = useState<string | null>(null);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [stopwatchRunning, setStopwatchRunning] = useState(true);
   const [userHighlights, setUserHighlights] = useState<Record<number, PassageHighlight[]>>({});
   const [pendingSelection, setPendingSelection] = useState<PendingSelection | null>(null);
   const [eliminatedChoices, setEliminatedChoices] = useState<Record<number, string[]>>({});
@@ -138,11 +141,12 @@ export default function Practice() {
   }, [saved, ready]);
 
   useEffect(() => {
+    if (!stopwatchRunning) return;
     const intervalId = window.setInterval(() => {
       setElapsedSeconds((seconds) => seconds + 1);
     }, 1000);
     return () => window.clearInterval(intervalId);
-  }, []);
+  }, [stopwatchRunning]);
 
 
   useEffect(() => {
@@ -280,6 +284,8 @@ export default function Practice() {
   }
 
   function changeFilter(category: string) {
+    setPendingSelection(null);
+    window.getSelection()?.removeAllRanges();
     setFilter(category);
     setDifficultyFilter("all");
     setIdx(0);
@@ -298,12 +304,21 @@ export default function Practice() {
     if (!items.length) return;
     setIdx((currentIndex + 1) % items.length);
     setAnswer(null);
+    setPendingSelection(null);
+    window.getSelection()?.removeAllRanges();
   }
 
   function reset() {
     setSaved(empty);
     setAnswer(null);
     setIdx(0);
+    setPendingSelection(null);
+    window.getSelection()?.removeAllRanges();
+  }
+
+  function resetStopwatch() {
+    setElapsedSeconds(0);
+    setStopwatchRunning(false);
   }
 
   const selectedDomain = satDomains.find((domain) => domain.id === filter)
@@ -335,7 +350,28 @@ export default function Practice() {
         </a>
         <div className="practice-header-actions">
           <span className="header-progress"><BarChart3 size={16} /> {saved.seen.length} attempted <span className="header-progress-divider">·</span> {accuracy === null ? "New session" : accuracy + "% accuracy"}</span>
-          <span className="practice-stopwatch" aria-label={"Stopwatch " + formatStopwatch(elapsedSeconds)}><Timer size={16} /><span><small>STOPWATCH</small><strong>{formatStopwatch(elapsedSeconds)}</strong></span></span>
+          <div className="practice-stopwatch" aria-label={"Stopwatch " + formatStopwatch(elapsedSeconds)}>
+            <Timer size={16} />
+            <span><small>STOPWATCH</small><strong>{formatStopwatch(elapsedSeconds)}</strong></span>
+            <button
+              type="button"
+              className="practice-stopwatch-control"
+              onClick={() => setStopwatchRunning((running) => !running)}
+              aria-label={stopwatchRunning ? "Pause stopwatch" : "Start stopwatch"}
+              title={stopwatchRunning ? "Pause stopwatch" : "Start stopwatch"}
+            >
+              {stopwatchRunning ? <Pause size={13} /> : <Play size={13} />}
+            </button>
+            <button
+              type="button"
+              className="practice-stopwatch-control"
+              onClick={resetStopwatch}
+              aria-label="Reset stopwatch"
+              title="Reset stopwatch"
+            >
+              <RotateCcw size={13} />
+            </button>
+          </div>
           <a className="dashboard-return-link" href="/"><Home size={16} /> Dashboard</a>
         </div>
       </header>
@@ -406,6 +442,8 @@ export default function Practice() {
                       setDifficultyFilter(level);
                       setIdx(0);
                       setAnswer(null);
+                      setPendingSelection(null);
+                      window.getSelection()?.removeAllRanges();
                     }}
                   >
                     {label}<span>{count}</span>
