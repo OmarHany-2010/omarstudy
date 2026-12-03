@@ -6,6 +6,7 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Home from "./pages/Home";
 import Practice from "./pages/Practice";
+import Tests from "./pages/Tests";
 
 function Router() {
   return (
