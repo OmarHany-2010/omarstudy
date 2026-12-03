@@ -170,6 +170,31 @@ export default function Tests() {
   const strongestSkill = skillPerformance.length ? skillPerformance[skillPerformance.length - 1] : null;
 
   useEffect(() => {
+    const revealTargets = Array.from(document.querySelectorAll<HTMLElement>("[data-reveal]"));
+    if (!revealTargets.length) return;
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReducedMotion || !("IntersectionObserver" in window)) {
+      revealTargets.forEach((element) => element.classList.add("is-revealed"));
+      return;
+    }
+
+    revealTargets.forEach((element, index) => {
+      element.classList.add("scroll-reveal");
+      element.style.setProperty("--reveal-delay", Math.min(index % 5, 4) * 65 + "ms");
+    });
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-revealed");
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.12, rootMargin: "0px 0px -36px 0px" });
+    revealTargets.forEach((element) => observer.observe(element));
+    return () => observer.disconnect();
+  }, [phase, attempt?.test.id]);
+
+  useEffect(() => {
     if (phase !== "module") return;
     const activeQuestionId = currentQuestion?.id;
     const intervalId = window.setInterval(() => {
@@ -400,18 +425,18 @@ export default function Tests() {
             <p>Take a complete SAT Reading &amp; Writing practice test with two timed modules, question navigation, and a score report.</p>
           </div>
 
-          <section className="test-format-strip" aria-label="Practice test format">
+          <section data-reveal className="test-format-strip" aria-label="Practice test format">
             <div><BookOpenText size={18} /><strong>54 questions</strong><span>27 in each module</span></div>
             <div><Clock3 size={18} /><strong>64 minutes</strong><span>32 minutes per module</span></div>
             <div><Timer size={18} /><strong>Live timers</strong><span>Whole test and each question</span></div>
             <div><BarChart3 size={18} /><strong>Score estimate</strong><span>200–800 Reading &amp; Writing</span></div>
           </section>
 
-          <div className="tests-section-title">
+          <div data-reveal className="tests-section-title">
             <div><span className="section-label">CHOOSE YOUR TEST</span><h2>Start a full practice test.</h2></div>
             <span className="tests-count-label">5 ORIGINAL TESTS</span>
           </div>
-          <section className="test-catalog-grid">
+          <section data-reveal className="test-catalog-grid">
             {satReadingTests.map((test, index) => {
               const previous = history.filter((item) => item.testId === test.id).sort((a, b) => b.scoreEstimate - a.scoreEstimate)[0];
               return (
@@ -436,7 +461,7 @@ export default function Tests() {
             })}
           </section>
 
-          <aside className="test-honesty-note">
+          <aside data-reveal className="test-honesty-note">
             <ShieldCheck size={19} />
             <p><strong>Original practice material.</strong> These are SAT-style questions created for this site, not copied Bluebook questions. The second module uses a simplified practice difficulty route, and the 200–800 score is an estimate—not an official College Board score.</p>
           </aside>
@@ -450,7 +475,7 @@ export default function Tests() {
           <h1>{selectedTest.title}</h1>
           <p className="test-instructions-lead">A focused, full-length Reading &amp; Writing simulation.</p>
 
-          <section className="test-instructions-grid">
+          <section data-reveal className="test-instructions-grid">
             <div className="test-instructions-main">
               <div className="test-instructions-summary">
                 <div><strong>27</strong><span>questions in Module 1</span></div>
@@ -500,7 +525,7 @@ export default function Tests() {
             <div className="test-module-progress-track"><span style={{ width: ((questionIndex + 1) / 27) * 100 + "%" }} /></div>
           </div>
 
-          <section className="test-question-layout">
+          <section data-reveal className="test-question-layout">
             <article className="test-passage-card">
               <div className="test-panel-label"><span>PASSAGE</span><span>{currentQuestion.domainName}</span></div>
               <div className="test-highlighter-toolbar" aria-label="Passage highlighter">
@@ -591,7 +616,7 @@ export default function Tests() {
             </article>
           </section>
 
-          <section className="test-question-navigator">
+          <section data-reveal className="test-question-navigator">
             <div className="test-navigator-heading"><strong>Question navigator</strong><span>{answeredCount}/27 answered · {flagged.filter((id) => currentQuestions.some((question) => question.id === id)).length} marked</span></div>
             <div className="test-question-grid">
               {currentQuestions.map((question, index) => (
@@ -630,7 +655,7 @@ export default function Tests() {
           <div className="eyebrow practice-eyebrow"><span className="eyebrow-dot" /> TEST COMPLETE</div>
           <div className="test-results-heading"><div><h1>You finished {attempt.test.title}.</h1><p>Here is your Reading &amp; Writing performance report.</p></div><span className="test-results-trophy"><Trophy size={29} /></span></div>
 
-          <section className="test-score-overview">
+          <section data-reveal className="test-score-overview">
             <div className="test-score-main">
               <span className="section-label">ESTIMATED READING &amp; WRITING SCORE</span>
               <strong>{attempt.scoreEstimate}<small> / 800</small></strong>
@@ -647,7 +672,7 @@ export default function Tests() {
             </div>
           </section>
 
-          <section className="test-domain-results">
+          <section data-reveal className="test-domain-results">
             <div className="tests-section-title"><div><span className="section-label">SKILL BREAKDOWN</span><h2>Where you stand.</h2></div></div>
             <div className="test-domain-result-grid">
               {satDomains.map((domain) => {
@@ -664,7 +689,7 @@ export default function Tests() {
             </div>
           </section>
 
-          <section className="test-skill-analytics">
+          <section data-reveal className="test-skill-analytics">
             <div className="tests-section-title">
               <div><span className="section-label">PERSONAL PERFORMANCE ANALYTICS</span><h2>Your strengths and weak points.</h2></div>
               <span className="tests-count-label">10 SAT SKILLS</span>
@@ -698,7 +723,7 @@ export default function Tests() {
             <p className="test-analytics-footnote">Skill accuracy is based on the questions assigned to each skill in this test. Use it as a study guide, not as a permanent measure of ability.</p>
           </section>
 
-          <section className="test-answer-review">
+          <section data-reveal className="test-answer-review">
             <div className="tests-section-title"><div><span className="section-label">QUESTION-BY-QUESTION REVIEW</span><h2>Learn from every answer.</h2></div><span className="tests-count-label">54 QUESTIONS</span></div>
             <div className="test-review-list">
               {attempt.questions.map((question, index) => {
