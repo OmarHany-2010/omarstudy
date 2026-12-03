@@ -6,4 +6,4 @@
 - [x] Original, organized responsive design: Make the site feel distinct from the reference through its own identity and page structure; ensure the practice experience is clear and usable across screen sizes.
 - [x] Privacy and removed conversion prompts: Omit registration, course enrollment, WhatsApp links, phone numbers, email addresses, testimonials, and unsupported claims. Do not surface personal contact information.
 - [x] Private GitHub transfer: Complete the pending repository handoff to OmarHany-2010/omarstudy after saving the final accepted checkpoint.
-- [ ] Vercel deployment: Deploy the verified GitHub project to Vercel after the private GitHub transfer, and report only a confirmed deployment URL.
+- [x] Vercel deployment: Deploy the verified GitHub project to Vercel after the private GitHub transfer, and report only a confirmed deployment URL.
