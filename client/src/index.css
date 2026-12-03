@@ -829,3 +829,28 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(57,119,232,.35);
   .test-answer-choice-row { gap: 5px; }
   .test-eliminate-choice-button { min-width: 69px; padding: 6px 7px; font-size: 8px; }
 }
+
+
+/* Subtle scroll-triggered reveals for long study and review pages */
+[data-reveal].scroll-reveal {
+  opacity: 0;
+  transform: translate3d(0, 22px, 0);
+  transition:
+    opacity .58s ease,
+    transform .68s cubic-bezier(.2,.75,.25,1);
+  transition-delay: var(--reveal-delay, 0ms);
+  will-change: opacity, transform;
+}
+[data-reveal].scroll-reveal.is-revealed {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-reveal].scroll-reveal,
+  [data-reveal].scroll-reveal.is-revealed {
+    opacity: 1;
+    transform: none;
+    transition: none;
+    will-change: auto;
+  }
+}
