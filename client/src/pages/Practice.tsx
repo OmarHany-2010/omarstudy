@@ -1,16 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeft,
   ArrowRight,
   BarChart3,
   BookOpenText,
   Check,
+  Clock3,
   ChevronDown,
   GraduationCap,
   Home,
   RotateCcw,
   Sparkles,
   Target,
+  Timer,
   X,
 } from "lucide-react";
 import { questionBank } from "@/data/questions";
@@ -33,6 +35,39 @@ type Saved = {
   correct: number;
   answers: Record<number, string>;
 };
+
+type HighlightColor = "red" | "green" | "blue" | "pink";
+type PassageHighlight = { start: number; end: number; color: HighlightColor };
+type PendingSelection = { start: number; end: number; text: string };
+
+function renderHighlightedText(text: string, highlights: PassageHighlight[]) {
+  const segments: ReactNode[] = [];
+  let cursor = 0;
+  const ordered = [...highlights].sort((a, b) => a.start - b.start);
+  ordered.forEach((highlight, index) => {
+    const start = Math.max(cursor, Math.min(text.length, highlight.start));
+    const end = Math.max(start, Math.min(text.length, highlight.end));
+    if (start > cursor) segments.push(text.slice(cursor, start));
+    if (end > start) {
+      segments.push(
+        <mark className={"test-student-highlight highlight-" + highlight.color} key={index}>
+          {text.slice(start, end)}
+        </mark>,
+      );
+    }
+    cursor = end;
+  });
+  if (cursor < text.length) segments.push(text.slice(cursor));
+  return segments;
+}
+
+function formatStopwatch(seconds: number) {
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const remaining = seconds % 60;
+  const clock = [minutes, remaining].map((value) => value.toString().padStart(2, "0")).join(":");
+  return hours > 0 ? hours.toString().padStart(2, "0") + ":" + clock : clock;
+}
 
 const bank = questionBank as Item[];
 const skills = [...new Set(bank.map((question) => question.skill))];
@@ -84,6 +119,11 @@ export default function Practice() {
   const [difficultyFilter, setDifficultyFilter] = useState<"all" | "easy" | "medium" | "hard">("all");
   const [idx, setIdx] = useState(0);
   const [answer, setAnswer] = useState<string | null>(null);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [userHighlights, setUserHighlights] = useState<Record<number, PassageHighlight[]>>({});
+  const [pendingSelection, setPendingSelection] = useState<PendingSelection | null>(null);
+  const [eliminatedChoices, setEliminatedChoices] = useState<Record<number, string[]>>({});
+  const passageTextRef = useRef<HTMLDivElement>(null);
   const [showSkillMenu, setShowSkillMenu] = useState(false);
   const [celebration, setCelebration] = useState<{ id: string; message: string } | null>(null);
   const lastEncouragementIndex = useRef(-1);
@@ -96,6 +136,13 @@ export default function Practice() {
   useEffect(() => {
     if (ready) localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
   }, [saved, ready]);
+
+  useEffect(() => {
+    const intervalId = window.setInterval(() => {
+      setElapsedSeconds((seconds) => seconds + 1);
+    }, 1000);
+    return () => window.clearInterval(intervalId);
+  }, []);
 
 
   useEffect(() => {
@@ -145,6 +192,7 @@ export default function Practice() {
   }, [filter, difficultyFilter]);
   const currentIndex = items.length ? idx % items.length : 0;
   const item = items[currentIndex];
+  const activeStudentHighlights = item ? userHighlights[item.id] ?? [] : [];
   const accuracy = saved.seen.length ? Math.round((100 * saved.correct) / saved.seen.length) : null;
   const questionProgress = items.length ? Math.round((100 * (currentIndex + 1)) / items.length) : 0;
 
@@ -165,6 +213,68 @@ export default function Practice() {
       const answers = { ...current.answers, [key]: letter };
       const correct = seen.reduce((total, questionIndex) => total + (answers[questionIndex] === bank[questionIndex].correct ? 1 : 0), 0);
       return { seen, answers, correct };
+    });
+  }
+
+  function capturePassageSelection() {
+    const root = passageTextRef.current;
+    const selection = window.getSelection();
+    if (!root || !selection || selection.rangeCount === 0) {
+      setPendingSelection(null);
+      return;
+    }
+    const range = selection.getRangeAt(0);
+    if (!root.contains(range.commonAncestorContainer)) {
+      setPendingSelection(null);
+      return;
+    }
+    const selectedText = range.toString();
+    if (!selectedText.trim()) {
+      setPendingSelection(null);
+      return;
+    }
+    const before = document.createRange();
+    before.selectNodeContents(root);
+    before.setEnd(range.startContainer, range.startOffset);
+    const start = before.toString().length;
+    setPendingSelection({ start, end: start + selectedText.length, text: selectedText });
+  }
+
+  function addPassageHighlight(color: HighlightColor) {
+    if (!item || !pendingSelection) return;
+    const { start, end } = pendingSelection;
+    setUserHighlights((previous) => ({
+      ...previous,
+      [item.id]: [
+        ...(previous[item.id] ?? []).filter(
+          (highlight) => highlight.end <= start || highlight.start >= end,
+        ),
+        { start, end, color },
+      ].sort((a, b) => a.start - b.start),
+    }));
+    setPendingSelection(null);
+    window.getSelection()?.removeAllRanges();
+  }
+
+  function clearPassageHighlights() {
+    if (!item) return;
+    setUserHighlights((previous) => {
+      const next = { ...previous };
+      delete next[item.id];
+      return next;
+    });
+    setPendingSelection(null);
+    window.getSelection()?.removeAllRanges();
+  }
+
+  function toggleEliminatedChoice(letter: string) {
+    if (!item || answer) return;
+    setEliminatedChoices((previous) => {
+      const existing = previous[item.id] ?? [];
+      const updated = existing.includes(letter)
+        ? existing.filter((choice) => choice !== letter)
+        : [...existing, letter];
+      return { ...previous, [item.id]: updated };
     });
   }
 
@@ -224,6 +334,7 @@ export default function Practice() {
         </a>
         <div className="practice-header-actions">
           <span className="header-progress"><BarChart3 size={16} /> {saved.seen.length} attempted <span className="header-progress-divider">·</span> {accuracy === null ? "New session" : accuracy + "% accuracy"}</span>
+          <span className="practice-stopwatch" aria-label={"Stopwatch " + formatStopwatch(elapsedSeconds)}><Timer size={16} /><span><small>STOPWATCH</small><strong>{formatStopwatch(elapsedSeconds)}</strong></span></span>
           <a className="dashboard-return-link" href="/"><Home size={16} /> Dashboard</a>
         </div>
       </header>
@@ -316,7 +427,48 @@ export default function Practice() {
           <div data-reveal className="question-layout">
             <article className="passage-card">
               <div className="panel-overline"><span>01</span> READ THE PASSAGE</div>
-              <div className="passage-text">{item.passage}</div>
+              <div className="test-highlighter-toolbar practice-highlighter-toolbar" aria-label="Passage highlighter">
+                <span>SELECT TEXT, THEN HIGHLIGHT</span>
+                <div className="test-highlighter-colors">
+                  {(["red", "green", "blue", "pink"] as HighlightColor[]).map((color) => (
+                    <button
+                      key={color}
+                      type="button"
+                      className={"test-highlight-color-button highlight-swatch-" + color}
+                      disabled={!pendingSelection || !!answer}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => addPassageHighlight(color)}
+                      aria-label={"Highlight selected text " + color}
+                      title={"Highlight " + color}
+                    />
+                  ))}
+                  <button
+                    type="button"
+                    className="test-highlight-clear-button"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={clearPassageHighlights}
+                    disabled={activeStudentHighlights.length === 0}
+                  >
+                    Clear
+                  </button>
+                </div>
+              </div>
+              <div
+                className="passage-text test-selectable-passage"
+                ref={passageTextRef}
+                onMouseUp={capturePassageSelection}
+                onTouchEnd={capturePassageSelection}
+                onKeyUp={capturePassageSelection}
+              >
+                {renderHighlightedText(item.passage, activeStudentHighlights)}
+              </div>
+              <div className="test-highlight-selection-status" aria-live="polite">
+                {pendingSelection
+                  ? "Selected: “" + pendingSelection.text + "”"
+                  : activeStudentHighlights.length
+                    ? activeStudentHighlights.length + " highlight(s) saved for this question"
+                    : "Select a word, phrase, or sentence, then choose a color"}
+              </div>
               <div className="passage-footer"><span><BookOpenText size={15} /> Take your time with the text</span><span>PASSAGE</span></div>
             </article>
 
@@ -333,22 +485,36 @@ export default function Practice() {
                 {item.choices.map((choice) => {
                   const isCorrect = choice.letter === item.correct;
                   const isSelected = answer === choice.letter;
+                  const isEliminated = (eliminatedChoices[item.id] ?? []).includes(choice.letter);
                   const stateClass = answer ? (isCorrect ? " choice-correct" : isSelected ? " choice-wrong" : " choice-dimmed") : "";
                   return (
-                    <button
-                      key={choice.letter}
-                      type="button"
-                      disabled={!!answer}
-                      role="radio"
-                      aria-checked={isSelected}
-                      onClick={() => select(choice.letter)}
-                      className={"choice" + stateClass}
-                    >
-                      <span className="choice-letter">{choice.letter}</span>
-                      <span className="choice-copy">{choice.text}</span>
-                      {answer && isCorrect && <Check className="choice-status" size={18} />}
-                      {answer && isSelected && !isCorrect && <X className="choice-status" size={18} />}
-                    </button>
+                    <div className="practice-choice-row" key={choice.letter}>
+                      <button
+                        type="button"
+                        disabled={!!answer || isEliminated}
+                        role="radio"
+                        aria-checked={isSelected}
+                        onClick={() => select(choice.letter)}
+                        className={"choice" + stateClass + (isEliminated ? " choice-eliminated" : "")}
+                      >
+                        <span className="choice-letter">{choice.letter}</span>
+                        <span className="choice-copy">{choice.text}</span>
+                        {answer && isCorrect && <Check className="choice-status" size={18} />}
+                        {answer && isSelected && !isCorrect && <X className="choice-status" size={18} />}
+                      </button>
+                      <button
+                        type="button"
+                        className={"practice-eliminate-choice-button" + (isEliminated ? " is-eliminated" : "")}
+                        onClick={() => toggleEliminatedChoice(choice.letter)}
+                        disabled={!!answer}
+                        aria-pressed={isEliminated}
+                        aria-label={(isEliminated ? "Restore " : "Eliminate ") + "choice " + choice.letter}
+                        title={isEliminated ? "Restore choice" : "Eliminate choice"}
+                      >
+                        <X size={14} />
+                        <span>{isEliminated ? "Restore" : "Eliminate"}</span>
+                      </button>
+                    </div>
                   );
                 })}
               </div>
