@@ -88,7 +88,7 @@ export default function Home() {
             <h1>Study with a plan.<br /><em>Grow with every question.</em></h1>
             <p>Choose a Reading &amp; Writing domain, practise at your own pace, and understand the reasoning behind every answer.</p>
             <div className="hero-actions">
-              <a href="/practice" className="primary-button">Go to practice room <ArrowRight size={17} /></a>
+              <a href="#domains" className="primary-button">Go to practice room <ArrowRight size={17} /></a>
               <a href="#domains" className="secondary-button">Explore the domains <ChevronRight size={16} /></a>
             </div>
             <div className="hero-trust-row">
