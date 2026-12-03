@@ -35,11 +35,11 @@ const difficultyRank: Record<TestDifficulty, number> = {
   hard: 2,
 };
 
-const bySkill = new Map(
+const bySkill = new Map<string, Item[]>(
   skillOrder.map((skill) => [
     skill,
     questionBank.filter((question) => question.skill === skill),
-  ]),
+  ] as const),
 );
 
 function makeTestQuestion(question: Item, scenarioIndex: number): TestQuestion {
@@ -112,7 +112,6 @@ function buildTest(testIndex: number): SATReadingTest {
   // questions are split into a standard route and a more challenging route.
   const common: TestQuestion[] = [];
   for (let skillIndex = 0; skillIndex < skillOrder.length && common.length < 9; skillIndex += 1) {
-    const skill = skillOrder[skillIndex];
     const candidates = testSkillGroups[skillIndex].filter(
       (item) => !moduleOneIds.has(item.id),
     );
