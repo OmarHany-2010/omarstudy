@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -24,6 +24,7 @@ type Item = {
   correct: string;
   choices: { letter: string; text: string; why: string }[];
   note: string;
+  explanationSteps: string[];
 };
 
 type Saved = {
@@ -36,6 +37,25 @@ const bank = questionBank as Item[];
 const skills = [...new Set(bank.map((question) => question.skill))];
 const empty: Saved = { seen: [], correct: 0, answers: {} };
 const STORAGE_KEY = "omar-study-progress-v2";
+
+const encouragements = [
+  "That’s what focused thinking looks like. Keep going!",
+  "You earned that one — your reasoning is getting sharper.",
+  "Excellent work. You matched the evidence to the answer.",
+  "Correct! Every careful choice builds stronger SAT instincts.",
+  "That’s a win. Trust the process you just used.",
+  "Brilliant reasoning — keep that momentum going!",
+  "Yes! You didn’t just guess; you found the support.",
+  "Another step forward. Your consistency is paying off.",
+  "Great catch. You noticed what the text actually says.",
+  "Correct answer, stronger skills. Keep it up!",
+  "You stayed with the evidence and it paid off. Nice work!",
+  "One more skill strengthened. On to the next challenge!",
+  "That’s a thoughtful answer. Be proud of the work behind it.",
+  "You spotted the detail that matters. Keep building!",
+  "Strong work! Careful reading makes a real difference.",
+  "You got it. Keep bringing that same focus to the next one."
+];
 
 function loadSaved(): Saved {
   try {
@@ -63,6 +83,8 @@ export default function Practice() {
   const [idx, setIdx] = useState(0);
   const [answer, setAnswer] = useState<string | null>(null);
   const [showSkillMenu, setShowSkillMenu] = useState(false);
+  const [celebration, setCelebration] = useState<{ id: string; message: string } | null>(null);
+  const lastEncouragementIndex = useRef(-1);
 
   useEffect(() => {
     setSaved(loadSaved());
@@ -72,6 +94,13 @@ export default function Practice() {
   useEffect(() => {
     if (ready) localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
   }, [saved, ready]);
+
+
+  useEffect(() => {
+    if (!celebration) return;
+    const timeoutId = window.setTimeout(() => setCelebration(null), 4600);
+    return () => window.clearTimeout(timeoutId);
+  }, [celebration]);
 
   const items = useMemo(() => {
     if (filter === "All skills") return bank;
@@ -87,6 +116,14 @@ export default function Practice() {
   function select(letter: string) {
     if (answer || !item) return;
     setAnswer(letter);
+    if (letter === item.correct) {
+      let quoteIndex = Math.floor(Math.random() * encouragements.length);
+      if (quoteIndex === lastEncouragementIndex.current) {
+        quoteIndex = (quoteIndex + 1) % encouragements.length;
+      }
+      lastEncouragementIndex.current = quoteIndex;
+      setCelebration({ id: item.id + "-" + Date.now(), message: encouragements[quoteIndex] });
+    }
     const key = bank.indexOf(item);
     setSaved((current) => {
       const seen = current.seen.includes(key) ? current.seen : [...current.seen, key];
@@ -127,6 +164,19 @@ export default function Practice() {
 
   return (
     <div className="site-shell practice-site-shell">
+      {celebration && (
+        <aside className="celebration-toast" key={celebration.id} role="status" aria-live="polite">
+          <span className="celebration-toast-icon"><Sparkles size={22} /></span>
+          <div className="celebration-toast-copy">
+            <strong>That’s correct!</strong>
+            <p>{celebration.message}</p>
+            <span>KEEP THAT MOMENTUM GOING</span>
+          </div>
+          <button type="button" className="celebration-toast-close" onClick={() => setCelebration(null)} aria-label="Dismiss encouragement">
+            <X size={16} />
+          </button>
+        </aside>
+      )}
       <header className="topbar practice-topbar">
         <a className="brand" href="/" aria-label="Back to Omar Study dashboard">
           <span className="brand-mark"><BookOpenText size={21} /></span>
@@ -255,6 +305,23 @@ export default function Practice() {
                 <div><span className="section-label">ANSWER BREAKDOWN</span><h3>Understand the reasoning</h3></div>
               </div>
               <span className="explanation-badge">{answer === item.correct ? "CORRECT ANSWER FOUND" : "LEARN FROM THIS ONE"}</span>
+            </div>
+            <div className="walkthrough-box">
+              <div className="walkthrough-heading">
+                <span className="walkthrough-heading-icon"><GraduationCap size={19} /></span>
+                <div>
+                  <strong>Step-by-step walkthrough</strong>
+                  <p>Follow the reasoning, not just the answer letter.</p>
+                </div>
+              </div>
+              <ol className="walkthrough-steps">
+                {item.explanationSteps.map((step, index) => (
+                  <li key={index}>
+                    <span className="walkthrough-step-number">{String(index + 1).padStart(2, "0")}</span>
+                    <p>{step}</p>
+                  </li>
+                ))}
+              </ol>
             </div>
             <div className="strategy-box"><strong>Strategy to remember</strong><p>{item.note}</p></div>
             <div className="explanation-list">
