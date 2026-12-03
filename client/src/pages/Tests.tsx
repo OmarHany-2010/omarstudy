@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -22,6 +22,9 @@ import { satReadingTests, type SATReadingTest, type TestQuestion } from "@/data/
 type Phase = "catalog" | "instructions" | "module" | "results";
 type ModuleNumber = 1 | 2;
 type ModuleTwoRoute = "standard" | "advanced";
+type HighlightColor = "red" | "green" | "blue" | "pink";
+type PassageHighlight = { start: number; end: number; color: HighlightColor };
+type PendingSelection = { start: number; end: number; text: string };
 
 type HistoryItem = {
   testId: number;
@@ -76,6 +79,9 @@ export default function Tests() {
   const [questionIndex, setQuestionIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [flagged, setFlagged] = useState<number[]>([]);
+  const [userHighlights, setUserHighlights] = useState<Record<number, PassageHighlight[]>>({});
+  const [pendingSelection, setPendingSelection] = useState<PendingSelection | null>(null);
+  const passageTextRef = useRef<HTMLDivElement>(null);
   const [moduleRemaining, setModuleRemaining] = useState(MODULE_SECONDS);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [questionTimes, setQuestionTimes] = useState<Record<number, number>>({});
@@ -126,6 +132,8 @@ export default function Tests() {
     setQuestionIndex(0);
     setAnswers({});
     setFlagged([]);
+    setUserHighlights({});
+    setPendingSelection(null);
     setModuleRemaining(MODULE_SECONDS);
     setElapsedSeconds(0);
     setQuestionTimes({});
