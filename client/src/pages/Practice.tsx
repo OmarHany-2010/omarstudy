@@ -29,6 +29,8 @@ type Item = {
   note: string;
   explanationSteps: string[];
   difficulty: "easy" | "medium" | "hard";
+  reviewHighlight: string;
+  reviewHighlightLabel: string;
 };
 
 type Saved = {
@@ -62,6 +64,31 @@ function renderHighlightedText(text: string, highlights: PassageHighlight[]) {
   return segments;
 }
 
+function renderEvidenceHighlight(text: string, target: string) {
+  const candidates = [
+    target,
+    target.replace(/^[“”"'']+|[“”"'']+$/g, "").trim(),
+  ].filter(Boolean);
+  let match = "";
+  let start = -1;
+  for (const candidate of candidates) {
+    start = text.indexOf(candidate);
+    if (start >= 0) {
+      match = candidate;
+      break;
+    }
+  }
+  if (start < 0 || !match) return text;
+  const end = start + match.length;
+  return (
+    <>
+      {text.slice(0, start)}
+      <mark className="test-review-evidence-highlight">{text.slice(start, end)}</mark>
+      {text.slice(end)}
+    </>
+  );
+}
+
 function formatStopwatch(seconds: number) {
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
@@ -72,6 +99,21 @@ function formatStopwatch(seconds: number) {
 
 const bank = questionBank as Item[];
 const skills = [...new Set(bank.map((question) => question.skill))];
+const questionsBySkill = new Map(skills.map((skill) => [
+  skill,
+  bank.filter((question) => question.skill === skill),
+]));
+function createMixedPracticeSelection(skillNames: readonly string[]) {
+  if (!skillNames.length) return [];
+  const groups = skillNames
+    .map((skill) => questionsBySkill.get(skill) ?? [])
+    .filter((group) => group.length > 0);
+  if (!groups.length) return [];
+  const rounds = Math.min(...groups.map((group) => group.length));
+  return Array.from({ length: rounds }, (_, index) => groups[index % groups.length][index])
+    .filter((question): question is Item => Boolean(question));
+}
+const allSkillsPracticeItems = createMixedPracticeSelection(skills);
 const empty: Saved = { seen: [], correct: 0, answers: {} };
 const STORAGE_KEY = "omar-study-progress-v2";
 
@@ -120,6 +162,7 @@ export default function Practice() {
   const [difficultyFilter, setDifficultyFilter] = useState<"all" | "easy" | "medium" | "hard">("all");
   const [idx, setIdx] = useState(0);
   const [answer, setAnswer] = useState<string | null>(null);
+  const [firstWrongChoice, setFirstWrongChoice] = useState<string | null>(null);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [stopwatchRunning, setStopwatchRunning] = useState(true);
   const [userHighlights, setUserHighlights] = useState<Record<number, PassageHighlight[]>>({});
@@ -180,11 +223,11 @@ export default function Practice() {
   const items = useMemo(() => {
     let matching: Item[];
     if (filter === "All skills") {
-      matching = bank;
+      matching = allSkillsPracticeItems;
     } else {
       const domain = satDomains.find((entry) => entry.id === filter);
       matching = domain
-        ? bank.filter((question) => (domain.skills as readonly string[]).includes(question.skill))
+        ? createMixedPracticeSelection(domain.skills)
         : bank.filter((question) => question.skill === filter);
     }
 
@@ -200,9 +243,16 @@ export default function Practice() {
   const questionProgress = items.length ? Math.round((100 * (currentIndex + 1)) / items.length) : 0;
 
   function select(letter: string) {
-    if (answer || !item) return;
-    setAnswer(letter);
+    if (answer || !item || firstWrongChoice === letter) return;
     clearPassageHighlights();
+
+    if (letter !== item.correct && firstWrongChoice === null) {
+      setFirstWrongChoice(letter);
+      return;
+    }
+
+    // A correct first answer or the second submitted answer finishes this question.
+    setAnswer(letter);
     if (letter === item.correct) {
       let quoteIndex = Math.floor(Math.random() * encouragements.length);
       if (quoteIndex === lastEncouragementIndex.current) {
@@ -272,7 +322,7 @@ export default function Practice() {
   }
 
   function toggleEliminatedChoice(letter: string) {
-    if (!item || answer) return;
+    if (!item || answer || firstWrongChoice) return;
     setEliminatedChoices((previous) => {
       const existing = previous[item.id] ?? [];
       const updated = existing.includes(letter)
@@ -289,6 +339,7 @@ export default function Practice() {
     setDifficultyFilter("all");
     setIdx(0);
     setAnswer(null);
+    setFirstWrongChoice(null);
     setShowSkillMenu(false);
     const selectedDomain = satDomains.find((domain) => domain.id === category);
     const nextUrl = category === "All skills"
@@ -301,8 +352,10 @@ export default function Practice() {
 
   function next() {
     if (!items.length) return;
-    setIdx((currentIndex + 1) % items.length);
+    if (currentIndex >= items.length - 1 || !answer) return;
+    setIdx(currentIndex + 1);
     setAnswer(null);
+    setFirstWrongChoice(null);
     setPendingSelection(null);
     window.getSelection()?.removeAllRanges();
   }
@@ -310,6 +363,19 @@ export default function Practice() {
   function reset() {
     setSaved(empty);
     setAnswer(null);
+    setFirstWrongChoice(null);
+    setUserHighlights({});
+    setEliminatedChoices({});
+    setIdx(0);
+    setPendingSelection(null);
+    window.getSelection()?.removeAllRanges();
+  }
+
+  function restartSelection() {
+    setAnswer(null);
+    setFirstWrongChoice(null);
+    setUserHighlights({});
+    setEliminatedChoices({});
     setIdx(0);
     setPendingSelection(null);
     window.getSelection()?.removeAllRanges();
@@ -402,7 +468,7 @@ export default function Practice() {
             </button>
             {showSkillMenu && (
               <div className="skill-picker-menu">
-                <button type="button" className={filter === "All skills" ? "picker-option picker-option-active" : "picker-option"} onClick={() => changeFilter("All skills")}>All skills <span>{bank.length}</span></button>
+                <button type="button" className={filter === "All skills" ? "picker-option picker-option-active" : "picker-option"} onClick={() => changeFilter("All skills")}>All skills <span>{allSkillsPracticeItems.length}</span></button>
                 {satDomains.map((domain) => (
                   <div className="picker-group" key={domain.id}>
                     <button type="button" className={"picker-group-title-button" + (filter === domain.id ? " picker-group-title-active" : "")} onClick={() => changeFilter(domain.id)}>{domain.name}<span>All {domain.skills.length} skills</span></button>
@@ -426,10 +492,8 @@ export default function Practice() {
             </div>
             <div className="domain-difficulty-options" role="group" aria-label="Question difficulty">
               {(["all", "easy", "medium", "hard"] as const).map((level) => {
-                const count = bank.filter((question) =>
-                  (selectedDomainFilter.skills as readonly string[]).includes(question.skill)
-                  && (level === "all" || question.difficulty === level)
-                ).length;
+                const count = createMixedPracticeSelection(selectedDomainFilter.skills)
+                  .filter((question) => level === "all" || question.difficulty === level).length;
                 const label = level === "all" ? "All levels" : level[0].toUpperCase() + level.slice(1);
                 return (
                   <button
@@ -441,6 +505,7 @@ export default function Practice() {
                       setDifficultyFilter(level);
                       setIdx(0);
                       setAnswer(null);
+                      setFirstWrongChoice(null);
                       setPendingSelection(null);
                       window.getSelection()?.removeAllRanges();
                     }}
@@ -473,7 +538,7 @@ export default function Practice() {
                       key={color}
                       type="button"
                       className={"test-highlight-color-button highlight-swatch-" + color}
-                      disabled={!pendingSelection || !!answer}
+                      disabled={!pendingSelection || !!answer || !!firstWrongChoice}
                       onMouseDown={(event) => event.preventDefault()}
                       onClick={() => addPassageHighlight(color)}
                       aria-label={"Highlight selected text " + color}
@@ -498,14 +563,18 @@ export default function Practice() {
                 onTouchEnd={capturePassageSelection}
                 onKeyUp={capturePassageSelection}
               >
-                {renderHighlightedText(item.passage, activeStudentHighlights)}
+                {firstWrongChoice || answer
+                  ? renderEvidenceHighlight(item.passage, item.reviewHighlight)
+                  : renderHighlightedText(item.passage, activeStudentHighlights)}
               </div>
               <div className="test-highlight-selection-status" aria-live="polite">
-                {pendingSelection
-                  ? "Selected: “" + pendingSelection.text + "”"
-                  : activeStudentHighlights.length
-                    ? activeStudentHighlights.length + " highlight(s) saved for this question"
-                    : "Select a word, phrase, or sentence, then choose a color"}
+                {firstWrongChoice || answer
+                  ? "KEY EVIDENCE: " + item.reviewHighlightLabel
+                  : pendingSelection
+                    ? "Selected: “" + pendingSelection.text + "”"
+                    : activeStudentHighlights.length
+                      ? activeStudentHighlights.length + " highlight(s) saved for this question"
+                      : "Select a word, phrase, or sentence, then choose a color"}
               </div>
               <div className="passage-footer"><span><BookOpenText size={15} /> Take your time with the text</span><span>PASSAGE</span></div>
             </article>
@@ -523,13 +592,16 @@ export default function Practice() {
                 {item.choices.map((choice) => {
                   const isCorrect = choice.letter === item.correct;
                   const isSelected = answer === choice.letter;
+                  const isFirstWrong = firstWrongChoice === choice.letter;
                   const isEliminated = (eliminatedChoices[item.id] ?? []).includes(choice.letter);
-                  const stateClass = answer ? (isCorrect ? " choice-correct" : isSelected ? " choice-wrong" : " choice-dimmed") : "";
+                  const stateClass = answer
+                    ? (isCorrect ? " choice-correct" : isSelected || isFirstWrong ? " choice-wrong" : " choice-dimmed")
+                    : isFirstWrong ? " choice-wrong" : "";
                   return (
                     <div className="practice-choice-row" key={choice.letter}>
                       <button
                         type="button"
-                        disabled={!!answer || isEliminated}
+                        disabled={!!answer || isFirstWrong || isEliminated}
                         role="radio"
                         aria-checked={isSelected}
                         onClick={() => select(choice.letter)}
@@ -537,14 +609,14 @@ export default function Practice() {
                       >
                         <span className="choice-letter">{choice.letter}</span>
                         <span className="choice-copy">{choice.text}</span>
-                        {answer && isCorrect && <Check className="choice-status" size={18} />}
-                        {answer && isSelected && !isCorrect && <X className="choice-status" size={18} />}
+                        {(answer || firstWrongChoice) && isCorrect && <Check className="choice-status" size={18} />}
+                        {(isSelected || isFirstWrong) && !isCorrect && <X className="choice-status" size={18} />}
                       </button>
                       <button
                         type="button"
                         className={"practice-eliminate-choice-button" + (isEliminated ? " is-eliminated" : "")}
                         onClick={() => toggleEliminatedChoice(choice.letter)}
-                        disabled={!!answer}
+                        disabled={!!answer || !!firstWrongChoice}
                         aria-pressed={isEliminated}
                         aria-label={(isEliminated ? "Restore " : "Eliminate ") + "choice " + choice.letter}
                         title={isEliminated ? "Restore choice" : "Eliminate choice"}
@@ -559,16 +631,29 @@ export default function Practice() {
 
               {answer ? (
                 <div className={"feedback-banner " + (answer === item.correct ? "feedback-good" : "feedback-retry")}>
-                  <strong>{answer === item.correct ? "You found the supported answer." : "Not quite. Let’s unpack the reasoning."}</strong>
-                  <p>Review each explanation below, then move on when you’re ready.</p>
+                  <strong>{answer === item.correct ? "You found the supported answer." : "That was your second attempt. Let’s unpack the reasoning."}</strong>
+                  <p>The key evidence is highlighted in the passage. Review the full explanation below.</p>
+                </div>
+              ) : firstWrongChoice ? (
+                <div className="feedback-banner feedback-retry" role="status" aria-live="polite">
+                  <strong>Not quite — you have one more attempt.</strong>
+                  <p>We highlighted the relevant evidence in the passage. Choose a different answer.</p>
                 </div>
               ) : (
-                <div className="question-hint"><span /> Choose the answer best supported by the text.</div>
+                <div className="question-hint"><span /> Choose the answer best supported by the text. You have two attempts.</div>
               )}
 
               <div className="question-actions">
                 <span>{currentIndex + 1} / {items.length}</span>
-                <button className="next-button" type="button" onClick={next}>Next question <ArrowRight size={16} /></button>
+                {currentIndex < items.length - 1 ? (
+                  <button className="next-button" type="button" onClick={next} disabled={!answer}>
+                    Next question <ArrowRight size={16} />
+                  </button>
+                ) : (
+                  <button className="next-button" type="button" onClick={restartSelection} disabled={!answer}>
+                    Restart selection <RotateCcw size={15} />
+                  </button>
+                )}
               </div>
             </article>
           </div>
