@@ -25,6 +25,7 @@ type Item = {
   choices: { letter: string; text: string; why: string }[];
   note: string;
   explanationSteps: string[];
+  difficulty: "easy" | "medium" | "hard";
 };
 
 type Saved = {
@@ -80,6 +81,7 @@ export default function Practice() {
   const [saved, setSaved] = useState<Saved>(empty);
   const [ready, setReady] = useState(false);
   const [filter, setFilter] = useState(getInitialFilter);
+  const [difficultyFilter, setDifficultyFilter] = useState<"all" | "easy" | "medium" | "hard">("all");
   const [idx, setIdx] = useState(0);
   const [answer, setAnswer] = useState<string | null>(null);
   const [showSkillMenu, setShowSkillMenu] = useState(false);
@@ -103,11 +105,21 @@ export default function Practice() {
   }, [celebration]);
 
   const items = useMemo(() => {
-    if (filter === "All skills") return bank;
-    const selectedDomain = satDomains.find((domain) => domain.id === filter);
-    if (selectedDomain) return bank.filter((question) => (selectedDomain.skills as readonly string[]).includes(question.skill));
-    return bank.filter((question) => question.skill === filter);
-  }, [filter]);
+    let matching: Item[];
+    if (filter === "All skills") {
+      matching = bank;
+    } else {
+      const domain = satDomains.find((entry) => entry.id === filter);
+      matching = domain
+        ? bank.filter((question) => (domain.skills as readonly string[]).includes(question.skill))
+        : bank.filter((question) => question.skill === filter);
+    }
+
+    if (satDomains.some((domain) => domain.id === filter) && difficultyFilter !== "all") {
+      matching = matching.filter((question) => question.difficulty === difficultyFilter);
+    }
+    return matching;
+  }, [filter, difficultyFilter]);
   const currentIndex = items.length ? idx % items.length : 0;
   const item = items[currentIndex];
   const accuracy = saved.seen.length ? Math.round((100 * saved.correct) / saved.seen.length) : null;
@@ -135,6 +147,7 @@ export default function Practice() {
 
   function changeFilter(category: string) {
     setFilter(category);
+    setDifficultyFilter("all");
     setIdx(0);
     setAnswer(null);
     setShowSkillMenu(false);
@@ -233,6 +246,39 @@ export default function Practice() {
             )}
           </div>
         </div>
+
+        {selectedDomain && (
+          <section className="domain-difficulty-filter" aria-label="Filter domain questions by difficulty">
+            <div className="domain-difficulty-copy">
+              <strong>Choose your difficulty</strong>
+              <span>Filter questions within {selectedDomain.shortName}</span>
+            </div>
+            <div className="domain-difficulty-options" role="group" aria-label="Question difficulty">
+              {(["all", "easy", "medium", "hard"] as const).map((level) => {
+                const count = bank.filter((question) =>
+                  (selectedDomain.skills as readonly string[]).includes(question.skill)
+                  && (level === "all" || question.difficulty === level)
+                ).length;
+                const label = level === "all" ? "All levels" : level[0].toUpperCase() + level.slice(1);
+                return (
+                  <button
+                    key={level}
+                    type="button"
+                    className={"domain-difficulty-button" + (difficultyFilter === level ? " is-active" : "")}
+                    aria-pressed={difficultyFilter === level}
+                    onClick={() => {
+                      setDifficultyFilter(level);
+                      setIdx(0);
+                      setAnswer(null);
+                    }}
+                  >
+                    {label}<span>{count}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         <div className="practice-question-progress">
           <div className="question-progress-labels">
