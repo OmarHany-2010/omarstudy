@@ -76,6 +76,7 @@ export default function Home() {
         <nav className={"topnav" + (menuOpen ? " topnav-open" : "")} aria-label="Main navigation">
           <a className="nav-link nav-link-active" href="#overview" onClick={() => setMenuOpen(false)}>Overview</a>
           <a className="nav-link" href="#domains" onClick={() => setMenuOpen(false)}>SAT domains</a>
+          <a className="nav-link" href="/tests" onClick={() => setMenuOpen(false)}>Practice tests</a>
           <a className="nav-link" href="#about" onClick={() => setMenuOpen(false)}>About</a>
           <a className="topnav-cta" href="/practice" onClick={() => setMenuOpen(false)}>Start practicing <ArrowRight size={16} /></a>
         </nav>
@@ -90,6 +91,7 @@ export default function Home() {
             <div className="hero-actions">
               <a href="#domains" className="primary-button">Go to practice room <ArrowRight size={17} /></a>
               <a href="#domains" className="secondary-button">Explore the domains <ChevronRight size={16} /></a>
+              <a href="/tests" className="secondary-button">Full practice tests <ArrowRight size={16} /></a>
             </div>
             <div className="hero-trust-row">
               <span><CheckCircle2 size={15} /> {bank.length.toLocaleString()} practice questions</span>
