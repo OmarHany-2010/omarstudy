@@ -4,7 +4,6 @@ import {
   ArrowRight,
   BarChart3,
   BookOpenText,
-  CheckCircle2,
   ChevronRight,
   Clock3,
   Flag,
@@ -126,6 +125,7 @@ export default function Tests() {
   const [questionIndex, setQuestionIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [flagged, setFlagged] = useState<number[]>([]);
+  const [eliminatedChoices, setEliminatedChoices] = useState<Record<number, string[]>>({});
   const [userHighlights, setUserHighlights] = useState<Record<number, PassageHighlight[]>>({});
   const [pendingSelection, setPendingSelection] = useState<PendingSelection | null>(null);
   const passageTextRef = useRef<HTMLDivElement>(null);
@@ -196,6 +196,7 @@ export default function Tests() {
     setQuestionIndex(0);
     setAnswers({});
     setFlagged([]);
+    setEliminatedChoices({});
     setUserHighlights({});
     setPendingSelection(null);
     setModuleRemaining(MODULE_SECONDS);
@@ -346,6 +347,17 @@ export default function Tests() {
         ? previous.filter((id) => id !== currentQuestion.id)
         : [...previous, currentQuestion.id],
     );
+  }
+
+  function toggleEliminatedChoice(letter: string) {
+    if (!currentQuestion || answers[currentQuestion.id] === letter) return;
+    setEliminatedChoices((previous) => {
+      const existing = previous[currentQuestion.id] ?? [];
+      const updated = existing.includes(letter)
+        ? existing.filter((choice) => choice !== letter)
+        : [...existing, letter];
+      return { ...previous, [currentQuestion.id]: updated };
+    });
   }
 
   function exitTest() {
@@ -532,19 +544,38 @@ export default function Tests() {
               </div>
               <h2>{currentQuestion.prompt}</h2>
               <div className="test-answer-choices" role="radiogroup" aria-label="Answer choices">
-                {currentQuestion.choices.map((choice) => (
-                  <button
-                    key={choice.letter}
-                    type="button"
-                    role="radio"
-                    aria-checked={answers[currentQuestion.id] === choice.letter}
-                    className={"test-answer-choice" + (answers[currentQuestion.id] === choice.letter ? " test-answer-selected" : "")}
-                    onClick={() => selectAnswer(choice.letter)}
-                  >
-                    <span className="test-answer-letter">{choice.letter}</span><span>{choice.text}</span>
-                    {answers[currentQuestion.id] === choice.letter && <CheckCircle2 size={17} />}
-                  </button>
-                ))}
+                {currentQuestion.choices.map((choice) => {
+                  const isSelected = answers[currentQuestion.id] === choice.letter;
+                  const isEliminated = (eliminatedChoices[currentQuestion.id] ?? []).includes(choice.letter);
+                  return (
+                    <div className={"test-answer-choice-row" + (isEliminated ? " is-eliminated" : "")} key={choice.letter}>
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={isSelected}
+                        disabled={isEliminated}
+                        className={"test-answer-choice" + (isSelected ? " test-answer-selected" : "") + (isEliminated ? " test-answer-eliminated" : "")}
+                        onClick={() => selectAnswer(choice.letter)}
+                      >
+                        <span className="test-answer-letter">{choice.letter}</span>
+                        <span>{choice.text}</span>
+                        {isSelected && <span className="test-answer-selected-indicator">Selected</span>}
+                      </button>
+                      <button
+                        type="button"
+                        className={"test-eliminate-choice-button" + (isEliminated ? " is-eliminated" : "")}
+                        onClick={() => toggleEliminatedChoice(choice.letter)}
+                        disabled={isSelected}
+                        aria-pressed={isEliminated}
+                        aria-label={(isEliminated ? "Restore " : "Eliminate ") + "choice " + choice.letter}
+                        title={isEliminated ? "Restore choice" : "Eliminate choice"}
+                      >
+                        <X size={14} />
+                        <span>{isEliminated ? "Restore" : "Eliminate"}</span>
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
               <div className="test-question-bottom">
                 <span>{answers[currentQuestion.id] ? "Answer saved" : "No answer selected"}</span>
