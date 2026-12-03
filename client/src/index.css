@@ -854,3 +854,43 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(57,119,232,.35);
     will-change: auto;
   }
 }
+
+
+/* Difficulty selector for domain-focused SAT practice */
+.domain-difficulty-filter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 12px 0 18px;
+  padding: 15px 17px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+}
+.domain-difficulty-copy { display: flex; flex-direction: column; gap: 4px; }
+.domain-difficulty-copy strong { color: var(--navy); font-size: 12px; }
+.domain-difficulty-copy span { color: #8795a8; font-size: 10px; }
+.domain-difficulty-options { display: flex; flex-wrap: wrap; gap: 7px; }
+.domain-difficulty-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  color: #647993;
+  background: #f8fafd;
+  border: 1px solid #e5ebf4;
+  border-radius: 7px;
+  font-size: 10px;
+  font-weight: 700;
+  transition: background .15s,border-color .15s,color .15s,transform .15s;
+}
+.domain-difficulty-button:hover { color: #3268ba; border-color: #c7d8f1; transform: translateY(-1px); }
+.domain-difficulty-button span { color: #94a1b2; font-size: 9px; font-weight: 600; }
+.domain-difficulty-button.is-active { color: #fff; background: var(--navy); border-color: var(--navy); }
+.domain-difficulty-button.is-active span { color: #d6e5fb; }
+@media (max-width: 700px) {
+  .domain-difficulty-filter { align-items: flex-start; flex-direction: column; padding: 14px; }
+  .domain-difficulty-options { width: 100%; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .domain-difficulty-button { justify-content: space-between; }
+}
