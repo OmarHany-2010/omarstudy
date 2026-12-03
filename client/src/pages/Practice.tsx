@@ -46,16 +46,20 @@ function loadSaved(): Saved {
   }
 }
 
-function getInitialSkill() {
+function getInitialFilter() {
   if (typeof window === "undefined") return "All skills";
-  const requested = new URLSearchParams(window.location.search).get("skill");
-  return requested && skills.includes(requested) ? requested : "All skills";
+  const params = new URLSearchParams(window.location.search);
+  const requestedSkill = params.get("skill");
+  const requestedDomain = params.get("domain");
+  if (requestedSkill && skills.includes(requestedSkill)) return requestedSkill;
+  if (requestedDomain && satDomains.some((domain) => domain.id === requestedDomain)) return requestedDomain;
+  return "All skills";
 }
 
 export default function Practice() {
   const [saved, setSaved] = useState<Saved>(empty);
   const [ready, setReady] = useState(false);
-  const [filter, setFilter] = useState(getInitialSkill);
+  const [filter, setFilter] = useState(getInitialFilter);
   const [idx, setIdx] = useState(0);
   const [answer, setAnswer] = useState<string | null>(null);
   const [showSkillMenu, setShowSkillMenu] = useState(false);
@@ -69,10 +73,12 @@ export default function Practice() {
     if (ready) localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
   }, [saved, ready]);
 
-  const items = useMemo(
-    () => filter === "All skills" ? bank : bank.filter((question) => question.skill === filter),
-    [filter],
-  );
+  const items = useMemo(() => {
+    if (filter === "All skills") return bank;
+    const selectedDomain = satDomains.find((domain) => domain.id === filter);
+    if (selectedDomain) return bank.filter((question) => (selectedDomain.skills as readonly string[]).includes(question.skill));
+    return bank.filter((question) => question.skill === filter);
+  }, [filter]);
   const currentIndex = items.length ? idx % items.length : 0;
   const item = items[currentIndex];
   const accuracy = saved.seen.length ? Math.round((100 * saved.correct) / saved.seen.length) : null;
@@ -95,7 +101,12 @@ export default function Practice() {
     setIdx(0);
     setAnswer(null);
     setShowSkillMenu(false);
-    const nextUrl = category === "All skills" ? "/practice" : "/practice?skill=" + encodeURIComponent(category);
+    const selectedDomain = satDomains.find((domain) => domain.id === category);
+    const nextUrl = category === "All skills"
+      ? "/practice"
+      : selectedDomain
+        ? "/practice?domain=" + encodeURIComponent(category)
+        : "/practice?skill=" + encodeURIComponent(category);
     window.history.replaceState(null, "", nextUrl);
   }
 
@@ -111,8 +122,8 @@ export default function Practice() {
     setIdx(0);
   }
 
-  const domainForSkill = satDomains.find((domain) => (domain.skills as readonly string[]).includes(filter));
-  const attemptedInSkill = item ? saved.seen.includes(bank.indexOf(item)) : false;
+  const selectedDomain = satDomains.find((domain) => domain.id === filter)
+    ?? satDomains.find((domain) => (domain.skills as readonly string[]).includes(filter));
 
   return (
     <div className="site-shell practice-site-shell">
@@ -149,7 +160,7 @@ export default function Practice() {
         <div className="practice-filter-bar">
           <div className="filter-bar-copy">
             <Target size={18} />
-            <div><strong>{domainForSkill ? domainForSkill.name : "All SAT Reading & Writing skills"}</strong><span>{filter === "All skills" ? "Browse the full question bank" : "Practicing: " + filter}</span></div>
+            <div><strong>{selectedDomain ? selectedDomain.name : "All SAT Reading & Writing skills"}</strong><span>{filter === "All skills" ? "Browse the full question bank" : satDomains.some((domain) => domain.id === filter) ? "All skills in this domain" : "Practicing: " + filter}</span></div>
           </div>
           <div className="skill-picker-wrap">
             <button className="skill-picker-button" type="button" onClick={() => setShowSkillMenu((show) => !show)} aria-expanded={showSkillMenu}>
@@ -160,7 +171,7 @@ export default function Practice() {
                 <button type="button" className={filter === "All skills" ? "picker-option picker-option-active" : "picker-option"} onClick={() => changeFilter("All skills")}>All skills <span>{bank.length}</span></button>
                 {satDomains.map((domain) => (
                   <div className="picker-group" key={domain.id}>
-                    <span className="picker-group-title">{domain.name}</span>
+                    <button type="button" className={"picker-group-title-button" + (filter === domain.id ? " picker-group-title-active" : "")} onClick={() => changeFilter(domain.id)}>{domain.name}<span>All {domain.skills.length} skills</span></button>
                     {domain.skills.map((skill) => (
                       <button type="button" className={filter === skill ? "picker-option picker-option-active" : "picker-option"} key={skill} onClick={() => changeFilter(skill)}>
                         {skill}<span>{bank.filter((question) => question.skill === skill).length}</span>
