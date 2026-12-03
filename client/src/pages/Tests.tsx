@@ -275,7 +275,7 @@ export default function Tests() {
           </div>
           <section className="test-catalog-grid">
             {satReadingTests.map((test, index) => {
-              const previous = history.find((item) => item.testId === test.id);
+              const previous = history.filter((item) => item.testId === test.id).sort((a, b) => b.scoreEstimate - a.scoreEstimate)[0];
               return (
                 <article className="test-catalog-card" key={test.id}>
                   <div className="test-card-topline">
