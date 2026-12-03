@@ -323,7 +323,10 @@ export default function Practice() {
             <article className="question-card">
               <div className="question-meta">
                 <span className="category-tag">{item.skill}</span>
-                <span className="question-number">QUESTION {item.id}</span>
+                <div className="practice-question-tags">
+                  <span className={"difficulty-tag difficulty-" + item.difficulty}>{item.difficulty.toUpperCase()}</span>
+                  <span className="question-number">QUESTION {item.id}</span>
+                </div>
               </div>
               <h2>{item.prompt}</h2>
               <div className="choices" role="radiogroup" aria-label="Answer choices">
