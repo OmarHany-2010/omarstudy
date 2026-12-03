@@ -49,6 +49,29 @@ export default function Home() {
     if (ready) localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
   }, [saved, ready]);
 
+  useEffect(() => {
+    const revealTargets = Array.from(document.querySelectorAll<HTMLElement>("[data-reveal]"));
+    if (!revealTargets.length) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) {
+      revealTargets.forEach((element) => element.classList.add("is-revealed"));
+      return;
+    }
+    revealTargets.forEach((element, index) => {
+      element.classList.add("scroll-reveal");
+      element.style.setProperty("--reveal-delay", Math.min(index, 4) * 70 + "ms");
+    });
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-revealed");
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.12, rootMargin: "0px 0px -38px 0px" });
+    revealTargets.forEach((element) => observer.observe(element));
+    return () => observer.disconnect();
+  }, []);
+
   const accuracy = saved.seen.length ? Math.round((100 * saved.correct) / saved.seen.length) : null;
   const progress = Math.min(100, Math.round((100 * saved.seen.length) / bank.length));
   const completedSkills = new Set(saved.seen.map((index) => bank[index]?.skill).filter(Boolean)).size;
@@ -83,7 +106,7 @@ export default function Home() {
       </header>
 
       <main id="overview">
-        <section className="dashboard-hero">
+        <section data-reveal className="dashboard-hero">
           <div className="dashboard-hero-copy">
             <div className="eyebrow"><span className="eyebrow-dot" /> YOUR SAT STUDY SPACE</div>
             <h1>Study with a plan.<br /><em>Grow with every question.</em></h1>
@@ -123,7 +146,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="dashboard-content" id="domains">
+        <section data-reveal className="dashboard-content" id="domains">
           <div className="section-heading-row">
             <div>
               <div className="section-label">YOUR LEARNING ROADMAP</div>
@@ -133,7 +156,7 @@ export default function Home() {
             <div className="question-bank-pill"><BookOpenText size={17} /><strong>{bank.length.toLocaleString()}</strong><span>questions available</span></div>
           </div>
 
-          <div className="domain-grid">
+          <div data-reveal className="domain-grid">
             {satDomains.map((domain, index) => {
               const questions = bank.filter((question) => (domain.skills as readonly string[]).includes(question.skill));
               const attempted = bank.reduce((count, question, questionIndex) => count + ((domain.skills as readonly string[]).includes(question.skill) && saved.seen.includes(questionIndex) ? 1 : 0), 0);
@@ -159,7 +182,7 @@ export default function Home() {
             })}
           </div>
 
-          <div className="dashboard-bottom-grid">
+          <div data-reveal className="dashboard-bottom-grid">
             <section className="continue-card">
               <div className="continue-card-icon"><GraduationCap size={22} /></div>
               <div className="continue-card-copy">
@@ -179,7 +202,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="about-section" id="about">
+        <section data-reveal className="about-section" id="about">
           <div className="about-intro">
             <span className="section-label">A NOTE FROM THE CREATOR</span>
             <h2>Practice should<br /><em>make sense.</em></h2>
