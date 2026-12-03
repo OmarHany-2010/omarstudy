@@ -975,3 +975,27 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(57,119,232,.35);
     width: min(100%, 260px);
   }
 }
+
+
+.practice-stopwatch-control {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  padding: 0;
+  color: #56749d;
+  background: #fff;
+  border: 1px solid #dce6f5;
+  border-radius: 6px;
+  transition: background .15s, color .15s, border-color .15s;
+}
+.practice-stopwatch-control:hover {
+  color: #285fca;
+  background: #eaf2ff;
+  border-color: #bfd2ef;
+}
+.practice-stopwatch-control:focus-visible {
+  outline: 2px solid rgba(57,119,232,.35);
+  outline-offset: 2px;
+}
+.practice-stopwatch { gap: 6px; }
