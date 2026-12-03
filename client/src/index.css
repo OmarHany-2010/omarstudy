@@ -901,3 +901,52 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(57,119,232,.35);
 .difficulty-easy { color: #34744b; background: #edf7ef; }
 .difficulty-medium { color: #8d6a31; background: #fff7e9; }
 .difficulty-hard { color: #9b514d; background: #fff0ee; }
+
+
+/* Focused-practice stopwatch, passage highlighter, and eliminate controls */
+.practice-stopwatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  color: #285fca;
+  background: #f1f6ff;
+  border: 1px solid #e0eafa;
+  border-radius: 9px;
+  font-variant-numeric: tabular-nums;
+}
+.practice-stopwatch > span { display: flex; flex-direction: column; gap: 1px; }
+.practice-stopwatch small { color: #7c8da5; font-size: 7px; font-weight: 800; letter-spacing: .7px; }
+.practice-stopwatch strong { color: #203e65; font-size: 13px; line-height: 1.1; }
+.practice-highlighter-toolbar { margin: 17px 0 0; }
+.practice-choice-row { display: flex; align-items: stretch; gap: 7px; }
+.practice-choice-row > .choice { flex: 1; min-width: 0; }
+.practice-eliminate-choice-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 88px;
+  padding: 7px 9px;
+  color: #8291a4;
+  background: #fff;
+  border: 1px solid #e5eaf2;
+  border-radius: 8px;
+  font-size: 9px;
+  font-weight: 700;
+  transition: all .15s;
+}
+.practice-eliminate-choice-button:hover:not(:disabled) { color: #a35c56; background: #fff6f4; border-color: #e5c2bd; }
+.practice-eliminate-choice-button.is-eliminated { color: #a05d57; background: #fff2ef; border-color: #e8c9c5; }
+.practice-eliminate-choice-button:disabled { opacity: .4; cursor: not-allowed; }
+.choice.choice-eliminated { opacity: .42; cursor: not-allowed; text-decoration: line-through; }
+@media (max-width: 760px) {
+  .practice-header-actions { gap: 9px; }
+  .practice-stopwatch { padding: 6px 7px; }
+  .practice-stopwatch small { font-size: 6px; }
+}
+@media (max-width: 560px) {
+  .practice-header-actions .header-progress { display: none; }
+  .practice-choice-row { gap: 5px; }
+  .practice-eliminate-choice-button { min-width: 70px; padding: 6px 7px; font-size: 8px; }
+}
