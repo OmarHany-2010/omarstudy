@@ -281,6 +281,55 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(57,119,232,.35);
 .privacy-note { display: flex; align-items: center; gap: 7px; margin: 10px 0 0; color: #9aa5b4; font-size: 11px; }
 .privacy-note svg { color: #8aa6d1; }
 
+
+/* Detailed answer walkthrough */
+.walkthrough-box {
+  margin: 16px 0;
+  padding: 18px 19px 12px;
+  background: #fff;
+  border: 1px solid #dce7f7;
+  border-radius: 11px;
+}
+.walkthrough-heading { display: flex; align-items: center; gap: 11px; padding-bottom: 13px; border-bottom: 1px solid #edf1f7; }
+.walkthrough-heading-icon { display: grid; place-items: center; width: 36px; height: 36px; flex: none; color: #fff; background: #244979; border-radius: 10px; }
+.walkthrough-heading strong { display: block; color: var(--navy); font-size: 14px; }
+.walkthrough-heading p { margin: 3px 0 0; color: #8996a8; font-size: 11px; line-height: 1.5; }
+.walkthrough-steps { display: flex; flex-direction: column; gap: 0; margin: 0; padding: 4px 0 0; list-style: none; }
+.walkthrough-steps li { display: flex; align-items: flex-start; gap: 12px; padding: 13px 0; border-bottom: 1px solid #f0f3f8; }
+.walkthrough-steps li:last-child { border-bottom: 0; padding-bottom: 5px; }
+.walkthrough-step-number { display: grid; place-items: center; width: 27px; height: 27px; flex: none; color: #3269bd; background: #edf4ff; border: 1px solid #dce9fc; border-radius: 50%; font-size: 10px; font-weight: 800; }
+.walkthrough-steps li p { margin: 1px 0 0; color: #536983; font-size: 13px; line-height: 1.8; }
+
+/* A rotating, accessible celebration that enters from the right after a correct answer */
+.celebration-toast {
+  position: fixed;
+  top: 94px;
+  right: 22px;
+  z-index: 80;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: min(370px, calc(100vw - 32px));
+  padding: 16px 15px;
+  color: #fff;
+  background: linear-gradient(135deg, #17365e 0%, #285f9f 100%);
+  border: 1px solid rgba(255,255,255,.22);
+  border-radius: 14px;
+  box-shadow: 0 18px 48px rgba(15,38,72,.28);
+  animation: celebration-enter .42s cubic-bezier(.2,.8,.2,1) both;
+}
+.celebration-toast-icon { display: grid; place-items: center; width: 42px; height: 42px; flex: none; color: #17365e; background: #dceaff; border-radius: 12px; }
+.celebration-toast-copy { min-width: 0; padding: 1px 3px 0 0; }
+.celebration-toast-copy strong { display: block; color: #fff; font-size: 15px; font-weight: 800; }
+.celebration-toast-copy p { margin: 5px 0 8px; color: #eff5ff; font-size: 12px; line-height: 1.6; }
+.celebration-toast-copy > span { color: #b9d3f7; font-size: 8px; font-weight: 800; letter-spacing: 1.2px; }
+.celebration-toast-close { display: grid; place-items: center; flex: none; padding: 4px; margin: -4px -4px 0 auto; color: #d8e8ff; background: transparent; border: 0; border-radius: 6px; }
+.celebration-toast-close:hover { background: rgba(255,255,255,.12); color: #fff; }
+@keyframes celebration-enter {
+  from { opacity: 0; transform: translate3d(36px,0,0) scale(.97); }
+  to { opacity: 1; transform: translate3d(0,0,0) scale(1); }
+}
+
 @media (max-width: 1050px) {
   .dashboard-hero { padding-left: 6vw; padding-right: 6vw; gap: 30px; }
   .about-section { padding-left: 6vw; padding-right: 6vw; gap: 25px; }
@@ -360,6 +409,10 @@ button:focus-visible, a:focus-visible { outline: 3px solid rgba(57,119,232,.35);
   .choice { min-height: 54px; padding: 11px 12px; }
   .choice-copy { font-size: 14px; line-height: 1.6; }
   .explanation-panel { padding: 16px; }
+  .walkthrough-box { padding: 15px; }
+  .walkthrough-steps li { gap: 9px; }
+  .walkthrough-steps li p { font-size: 12px; line-height: 1.75; }
+  .celebration-toast { top: 78px; right: 12px; width: calc(100vw - 24px); }
   .explanation-header { align-items: flex-start; flex-direction: column; }
   .explanation-list { grid-template-columns: 1fr; }
   .strategy-box p { font-size: 13px; }
