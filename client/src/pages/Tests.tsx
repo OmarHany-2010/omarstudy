@@ -10,7 +10,6 @@ import {
   Home,
   RotateCcw,
   ShieldCheck,
-  Target,
   Timer,
   Trophy,
   X,
@@ -76,7 +75,6 @@ type HistoryItem = {
   testId: number;
   scoreEstimate: number;
   correct: number;
-  elapsedSeconds: number;
   completedAt: string;
 };
 
@@ -84,10 +82,8 @@ type CompletedAttempt = {
   test: SATReadingTest;
   questions: TestQuestion[];
   answers: Record<number, string>;
-  questionTimes: Record<number, number>;
   correct: number;
   scoreEstimate: number;
-  elapsedSeconds: number;
   moduleOneCorrect: number;
   route: ModuleTwoRoute;
   completedAt: string;
@@ -130,8 +126,6 @@ export default function Tests() {
   const [pendingSelection, setPendingSelection] = useState<PendingSelection | null>(null);
   const passageTextRef = useRef<HTMLDivElement>(null);
   const [moduleRemaining, setModuleRemaining] = useState(MODULE_SECONDS);
-  const [elapsedSeconds, setElapsedSeconds] = useState(0);
-  const [questionTimes, setQuestionTimes] = useState<Record<number, number>>({});
   const [moduleOneCorrect, setModuleOneCorrect] = useState(0);
   const [history, setHistory] = useState<HistoryItem[]>(readHistory);
   const [attempt, setAttempt] = useState<CompletedAttempt | null>(null);
@@ -146,12 +140,8 @@ export default function Tests() {
   const currentQuestion = currentQuestions[questionIndex];
   const answeredCount = currentQuestions.filter((question) => answers[question.id]).length;
   const remainingInModule = currentQuestions.length - answeredCount;
-  const currentQuestionSeconds = currentQuestion ? questionTimes[currentQuestion.id] ?? 0 : 0;
   const activeStudentHighlights = currentQuestion ? userHighlights[currentQuestion.id] ?? [] : [];
   const isLowTime = moduleRemaining <= 300;
-  const averageQuestionSeconds = attempt
-    ? Math.round(attempt.elapsedSeconds / Math.max(1, attempt.questions.length))
-    : 0;
   const skillPerformance = attempt
     ? [...new Set(attempt.questions.map((question) => question.skill))]
         .map((skill) => {
@@ -196,19 +186,11 @@ export default function Tests() {
 
   useEffect(() => {
     if (phase !== "module") return;
-    const activeQuestionId = currentQuestion?.id;
     const intervalId = window.setInterval(() => {
-      setElapsedSeconds((seconds) => seconds + 1);
       setModuleRemaining((seconds) => Math.max(0, seconds - 1));
-      if (activeQuestionId !== undefined) {
-        setQuestionTimes((times) => ({
-          ...times,
-          [activeQuestionId]: (times[activeQuestionId] ?? 0) + 1,
-        }));
-      }
     }, 1000);
     return () => window.clearInterval(intervalId);
-  }, [phase, moduleNumber, moduleTwoRoute, questionIndex, currentQuestion?.id]);
+  }, [phase, moduleNumber]);
 
   function chooseTest(test: SATReadingTest) {
     setSelectedTest(test);
@@ -225,8 +207,6 @@ export default function Tests() {
     setUserHighlights({});
     setPendingSelection(null);
     setModuleRemaining(MODULE_SECONDS);
-    setElapsedSeconds(0);
-    setQuestionTimes({});
     setModuleOneCorrect(0);
     setAttempt(null);
     setPhase("module");
@@ -259,10 +239,8 @@ export default function Tests() {
       test: selectedTest,
       questions: completedQuestions,
       answers,
-      questionTimes,
       correct,
       scoreEstimate: scoreEstimate(correct, completedQuestions.length),
-      elapsedSeconds,
       moduleOneCorrect,
       route,
       completedAt: new Date().toISOString(),
@@ -274,7 +252,6 @@ export default function Tests() {
           testId: selectedTest.id,
           scoreEstimate: completed.scoreEstimate,
           correct,
-          elapsedSeconds,
           completedAt: completed.completedAt,
         },
         ...previous,
