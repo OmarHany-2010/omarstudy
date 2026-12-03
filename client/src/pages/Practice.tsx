@@ -570,7 +570,12 @@ export default function Practice() {
                 <span className="category-tag">{item.skill}</span>
                 <div className="practice-question-tags">
                   <span className={"difficulty-tag difficulty-" + item.difficulty}>{item.difficulty.toUpperCase()}</span>
-                  <span className="question-number">QUESTION {item.id}</span>
+                  <span className="question-number">QUESTION {currentIndex + 1}</span>
+                  <span className="practice-attempt-number">
+                    {answer
+                      ? firstWrongChoice ? "SOLVED ON 2ND TRY" : "SOLVED ON 1ST TRY"
+                      : firstWrongChoice ? "ATTEMPT 2 OF 2" : "ATTEMPT 1 OF 2"}
+                  </span>
                 </div>
               </div>
               <h2>{item.prompt}</h2>
