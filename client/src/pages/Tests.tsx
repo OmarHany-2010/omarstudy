@@ -428,7 +428,7 @@ export default function Tests() {
           <section data-reveal className="test-format-strip" aria-label="Practice test format">
             <div><BookOpenText size={18} /><strong>54 questions</strong><span>27 in each module</span></div>
             <div><Clock3 size={18} /><strong>64 minutes</strong><span>32 minutes per module</span></div>
-            <div><Timer size={18} /><strong>Live timers</strong><span>Whole test and each question</span></div>
+            <div><Timer size={18} /><strong>SAT countdown</strong><span>One 32-minute timer per module</span></div>
             <div><BarChart3 size={18} /><strong>Score estimate</strong><span>200–800 Reading &amp; Writing</span></div>
           </section>
 
@@ -494,10 +494,9 @@ export default function Tests() {
             </div>
             <aside className="test-instructions-side">
               <span className="test-side-icon"><Timer size={22} /></span>
-              <h3>Three timers are included.</h3>
-              <p><strong>Overall timer</strong> tracks your total test time.</p>
-              <p><strong>Module timer</strong> counts down from 32 minutes.</p>
-              <p><strong>Question timer</strong> records time spent on each question, including when you return to it.</p>
+              <h3>One SAT-style timer.</h3>
+              <p>The module countdown starts at <strong>32:00</strong> and shows the time remaining for the current module.</p>
+              <p>When the countdown reaches zero, the module is submitted automatically.</p>
               <div className="test-side-caveat">The practice score is a simplified estimate. College Board uses a more complex adaptive scoring model.</div>
             </aside>
           </section>
@@ -514,9 +513,10 @@ export default function Tests() {
               <p>{moduleNumber === 1 ? "Answer each question and review your choices before submitting." : moduleTwoRoute === "advanced" ? "Your Module 1 result opened the more challenging practice route." : "Your Module 1 result opened the standard practice route."}</p>
             </div>
             <div className="test-timer-row">
-              <div className="test-timer-card test-overall-timer"><span><Timer size={14} /> TOTAL ELAPSED</span><strong>{formatTime(elapsedSeconds)}</strong></div>
-              <div className={"test-timer-card test-module-timer" + (isLowTime ? " test-timer-warning" : "")}><span><Clock3 size={14} /> MODULE TIME LEFT</span><strong>{formatTime(moduleRemaining)}</strong></div>
-              <div className="test-timer-card test-question-timer"><span><Target size={14} /> THIS QUESTION</span><strong>{formatTime(currentQuestionSeconds)}</strong></div>
+              <div className={"test-timer-card test-module-timer" + (isLowTime ? " test-timer-warning" : "")}>
+                <span><Clock3 size={14} /> TIME LEFT IN MODULE {moduleNumber}</span>
+                <strong>{formatTime(moduleRemaining)}</strong>
+              </div>
             </div>
           </div>
 
@@ -666,8 +666,6 @@ export default function Tests() {
             </div>
             <div className="test-score-stats">
               <div><span>Overall accuracy</span><strong>{Math.round((attempt.correct / 54) * 100)}%</strong></div>
-              <div><span>Total test time</span><strong>{formatTime(attempt.elapsedSeconds)}</strong></div>
-              <div><span>Average per question</span><strong>{formatTime(averageQuestionSeconds)}</strong></div>
               <div><span>Module 1 result</span><strong>{attempt.moduleOneCorrect}/27</strong></div>
               <div><span>Module 2 route</span><strong>{attempt.route === "advanced" ? "Challenging" : "Standard"}</strong></div>
             </div>
@@ -737,7 +735,6 @@ export default function Tests() {
                     <summary>
                       <span className={"test-review-status" + (isCorrect ? " is-correct" : " is-wrong")}>{isCorrect ? "✓" : "×"}</span>
                       <span className="test-review-title">Question {index + 1}<small>{question.skill}</small></span>
-                      <span className="test-review-time">{formatTime(attempt.questionTimes[question.id] ?? 0)}</span>
                       <ChevronRight size={17} />
                     </summary>
                     <div className="test-review-content">
