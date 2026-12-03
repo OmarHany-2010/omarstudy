@@ -16,7 +16,7 @@ import {
   Timer,
   X,
 } from "lucide-react";
-import { questionBank } from "@/data/questions";
+import { buildMixedPracticeSelection, questionBank } from "@/data/questions";
 import { satDomains } from "@/data/satDomains";
 
 type Item = {
@@ -99,21 +99,7 @@ function formatStopwatch(seconds: number) {
 
 const bank = questionBank as Item[];
 const skills = [...new Set(bank.map((question) => question.skill))];
-const questionsBySkill = new Map(skills.map((skill) => [
-  skill,
-  bank.filter((question) => question.skill === skill),
-]));
-function createMixedPracticeSelection(skillNames: readonly string[]) {
-  if (!skillNames.length) return [];
-  const groups = skillNames
-    .map((skill) => questionsBySkill.get(skill) ?? [])
-    .filter((group) => group.length > 0);
-  if (!groups.length) return [];
-  const rounds = Math.min(...groups.map((group) => group.length));
-  return Array.from({ length: rounds }, (_, index) => groups[index % groups.length][index])
-    .filter((question): question is Item => Boolean(question));
-}
-const allSkillsPracticeItems = createMixedPracticeSelection(skills);
+const allSkillsPracticeItems = buildMixedPracticeSelection(skills);
 const empty: Saved = { seen: [], correct: 0, answers: {} };
 const STORAGE_KEY = "omar-study-progress-v2";
 
@@ -227,7 +213,7 @@ export default function Practice() {
     } else {
       const domain = satDomains.find((entry) => entry.id === filter);
       matching = domain
-        ? createMixedPracticeSelection(domain.skills)
+        ? buildMixedPracticeSelection(domain.skills)
         : bank.filter((question) => question.skill === filter);
     }
 
@@ -236,7 +222,7 @@ export default function Practice() {
     }
     return matching;
   }, [filter, difficultyFilter]);
-  const currentIndex = items.length ? idx % items.length : 0;
+  const currentIndex = items.length ? Math.min(idx, items.length - 1) : 0;
   const item = items[currentIndex];
   const activeStudentHighlights = item ? userHighlights[item.id] ?? [] : [];
   const accuracy = saved.seen.length ? Math.round((100 * saved.correct) / saved.seen.length) : null;
@@ -460,7 +446,7 @@ export default function Practice() {
         <div data-reveal className="practice-filter-bar">
           <div className="filter-bar-copy">
             <Target size={18} />
-            <div><strong>{selectedDomain ? selectedDomain.name : "All SAT Reading & Writing skills"}</strong><span>{filter === "All skills" ? "Browse the full question bank" : satDomains.some((domain) => domain.id === filter) ? "All skills in this domain" : "Practicing: " + filter}</span></div>
+            <div><strong>{selectedDomain ? selectedDomain.name : "All SAT Reading & Writing skills"}</strong><span>{filter === "All skills" ? "Mixed questions across all skills · no repeated passages" : satDomains.some((domain) => domain.id === filter) ? "Mixed questions across this domain · no repeated passages" : "Practicing: " + filter}</span></div>
           </div>
           <div className="skill-picker-wrap">
             <button className="skill-picker-button" type="button" onClick={() => setShowSkillMenu((show) => !show)} aria-expanded={showSkillMenu}>
@@ -492,7 +478,7 @@ export default function Practice() {
             </div>
             <div className="domain-difficulty-options" role="group" aria-label="Question difficulty">
               {(["all", "easy", "medium", "hard"] as const).map((level) => {
-                const count = createMixedPracticeSelection(selectedDomainFilter.skills)
+                const count = buildMixedPracticeSelection(selectedDomainFilter.skills)
                   .filter((question) => level === "all" || question.difficulty === level).length;
                 const label = level === "all" ? "All levels" : level[0].toUpperCase() + level.slice(1);
                 return (
