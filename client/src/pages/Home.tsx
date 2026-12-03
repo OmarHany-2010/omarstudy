@@ -52,6 +52,7 @@ export default function Home() {
   const accuracy = saved.seen.length ? Math.round((100 * saved.correct) / saved.seen.length) : null;
   const progress = Math.min(100, Math.round((100 * saved.seen.length) / bank.length));
   const completedSkills = new Set(saved.seen.map((index) => bank[index]?.skill).filter(Boolean)).size;
+  const totalSkills = new Set(bank.map((question) => question.skill)).size;
 
   return (
     <div className="site-shell">
@@ -114,7 +115,7 @@ export default function Home() {
             <div className="hero-progress-copy"><span>Question bank progress</span><strong>{saved.seen.length ? progress + "%" : "Not started"}</strong></div>
             <div className="hero-progress-track"><span style={{ width: progress + "%" }} /></div>
             <div className="hero-panel-foot">
-              <span><Target size={15} /> {completedSkills} of 10 skills explored</span>
+              <span><Target size={15} /> {completedSkills} of {totalSkills} skills explored</span>
               <span><Clock3 size={15} /> Self-paced</span>
             </div>
           </div>
@@ -148,7 +149,7 @@ export default function Home() {
                   </div>
                   <div className="domain-progress-copy"><span>{attempted} of {questions.length} attempted</span><strong>{domainProgress}%</strong></div>
                   <div className="domain-progress-track"><span style={{ width: domainProgress + "%" }} /></div>
-                  <a className="domain-link" href={"/practice?skill=" + encodeURIComponent(domain.skills[0])}>
+                  <a className="domain-link" href={"/practice?domain=" + domain.id}>
                     Practice this domain <ArrowRight size={16} />
                   </a>
                 </article>
