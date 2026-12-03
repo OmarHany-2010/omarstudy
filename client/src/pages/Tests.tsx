@@ -550,6 +550,7 @@ export default function Tests() {
                 className="test-passage-text test-selectable-passage"
                 ref={passageTextRef}
                 onMouseUp={capturePassageSelection}
+                onTouchEnd={capturePassageSelection}
                 onKeyUp={capturePassageSelection}
               >
                 {renderHighlightedText(currentQuestion.passage, activeStudentHighlights)}
