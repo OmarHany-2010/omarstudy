@@ -1,5 +1,5 @@
 export type Choice = { letter: string; text: string; why: string };
-export type Item = { id: number; skill: string; passage: string; prompt: string; correct: string; choices: Choice[]; note: string; explanationSteps: string[]; passageTopic: string; passageSummary: string; reviewHighlight: string; reviewHighlightLabel: string };
+export type Item = { id: number; skill: string; passage: string; prompt: string; correct: string; choices: Choice[]; note: string; explanationSteps: string[]; difficulty: "easy" | "medium" | "hard"; passageTopic: string; passageSummary: string; reviewHighlight: string; reviewHighlightLabel: string };
 
 type Scenario = { topic: string; opening: string; finding: string; takeaway: string; detail: string; counter: string; word: string; meaning: string; wordSentence: string; distractors: [string,string,string] };
 const scenarios: Scenario[] = [
@@ -224,7 +224,7 @@ function makeQuestion(skill:string,s:Scenario,i:number,id:number):Item{
  })();
 
  // Vary repeated scenario use with an index-tagged, non-substantive identifier to keep every item addressable.
- return {id,skill,passage,prompt,correct,choices:options,note,explanationSteps,passageTopic:s.topic,passageSummary,reviewHighlight,reviewHighlightLabel};
+ return {id,skill,passage,prompt,correct,choices:options,note,explanationSteps,difficulty: i < 12 ? "easy" : i < 24 ? "medium" : "hard",passageTopic:s.topic,passageSummary,reviewHighlight,reviewHighlightLabel};
 }
 const skillList=['Central ideas and details','Inferences','Command of evidence','Words in context','Text structure and purpose','Cross-text connections','Rhetorical synthesis','Transitions','Boundaries','Form, structure, and sense'];
 export const questionBank: Item[] = skillList.flatMap(skill => scenarios.map((s,i)=>makeQuestion(skill,s,i,0))).map((q,i)=>({...q,id:i+1}));
