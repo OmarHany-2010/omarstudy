@@ -116,7 +116,7 @@ export default function Practice() {
           observer.unobserve(entry.target);
         }
       });
-    }, { threshold: 0.12, rootMargin: "0px 0px -32px 0px" });
+    }, { threshold: 0, rootMargin: "0px 0px -24px 0px" });
     revealTargets.forEach((element) => observer.observe(element));
     return () => observer.disconnect();
   }, [answer, filter, difficultyFilter]);
