@@ -199,6 +199,7 @@ export default function Practice() {
   function select(letter: string) {
     if (answer || !item) return;
     setAnswer(letter);
+    clearPassageHighlights();
     if (letter === item.correct) {
       let quoteIndex = Math.floor(Math.random() * encouragements.length);
       if (quoteIndex === lastEncouragementIndex.current) {
