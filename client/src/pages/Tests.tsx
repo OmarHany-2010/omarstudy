@@ -8,7 +8,6 @@ import {
   ChevronRight,
   Clock3,
   Flag,
-  GraduationCap,
   Home,
   RotateCcw,
   ShieldCheck,
@@ -67,17 +66,6 @@ function readHistory(): HistoryItem[] {
 function scoreEstimate(correct: number, total: number) {
   // A transparent linear practice conversion, not the College Board scoring model.
   return Math.max(200, Math.min(800, Math.round(200 + (600 * correct) / total)));
-}
-
-function shuffleRoundRobin(groups: TestQuestion[][]) {
-  const result: TestQuestion[] = [];
-  const longest = Math.max(...groups.map((group) => group.length));
-  for (let index = 0; index < longest; index += 1) {
-    for (const group of groups) {
-      if (group[index]) result.push(group[index]);
-    }
-  }
-  return result;
 }
 
 export default function Tests() {
