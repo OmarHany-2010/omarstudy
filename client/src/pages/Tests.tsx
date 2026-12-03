@@ -684,13 +684,48 @@ export default function Tests() {
                       <ChevronRight size={17} />
                     </summary>
                     <div className="test-review-content">
-                      <p className="test-review-passage">{question.passage}</p>
-                      <h3>{question.prompt}</h3>
-                      <p><strong>Your answer:</strong> {selected ? selected + ". " + (selectedChoice?.text ?? "") : "Not answered"}</p>
-                      <p><strong>Correct answer:</strong> {question.correct + ". " + (correctChoice?.text ?? "")}</p>
-                      <div className="test-review-explanation">
-                        {question.explanationSteps.map((step, stepIndex) => <p key={stepIndex}>{step}</p>)}
+                      <div className="test-review-reading-grid">
+                        <div className="test-review-passage-card">
+                          <div className="test-review-evidence-label"><span>{question.reviewHighlightLabel}</span><small>GUIDED HIGHLIGHT</small></div>
+                          <p className="test-review-passage">{renderReviewHighlight(question)}</p>
+                        </div>
+                        <div className="test-main-idea-card">
+                          <span className="section-label">WHAT THE TEXT IS ABOUT</span>
+                          <strong>{question.passageTopic}</strong>
+                          <p>{question.passageSummary}</p>
+                        </div>
                       </div>
+                      <h3>{question.prompt}</h3>
+                      <div className="test-review-answer-summary">
+                        <p><strong>Your answer:</strong> {selected ? selected + ". " + (selectedChoice?.text ?? "") : "Not answered"}</p>
+                        <p><strong>Correct answer:</strong> {question.correct + ". " + (correctChoice?.text ?? "")}</p>
+                      </div>
+                      <div className="test-review-explanation">
+                        <div className="test-review-explanation-heading"><strong>Step-by-step solution</strong><span>HOW TO THINK IT THROUGH</span></div>
+                        <ol className="test-review-steps">
+                          {question.explanationSteps.map((step, stepIndex) => <li key={stepIndex}><span>{String(stepIndex + 1).padStart(2, "0")}</span><p>{step}</p></li>)}
+                        </ol>
+                      </div>
+                      <div className="test-review-strategy"><strong>Strategy to remember</strong><p>{question.note}</p></div>
+                      <section className="test-choice-explanations">
+                        <div className="test-choice-explanations-heading"><strong>Why each answer choice works or does not work</strong><span>ALL FOUR OPTIONS</span></div>
+                        {question.choices.map((choice) => (
+                          <article
+                            className={"test-choice-explanation" + (choice.letter === question.correct ? " is-correct" : "") + (choice.letter === selected ? " is-selected" : "")}
+                            key={choice.letter}
+                          >
+                            <div className="test-choice-explanation-top">
+                              <span className="test-choice-explanation-letter">{choice.letter}</span>
+                              <strong>{choice.text}</strong>
+                              <div className="test-choice-explanation-tags">
+                                {choice.letter === question.correct && <span className="test-correct-tag">Correct</span>}
+                                {choice.letter === selected && <span className="test-selected-tag">Your choice</span>}
+                              </div>
+                            </div>
+                            <p>{choice.why}</p>
+                          </article>
+                        ))}
+                      </section>
                     </div>
                   </details>
                 );
